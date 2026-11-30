@@ -401,6 +401,12 @@ async function registrarPaciente({ corpo }) {
     throw new ErroHttp(400, erroNascimento);
   }
 
+  // Nao ha fluxo de responsavel legal: menor nao cria conta sozinho, mesmo
+  // que a recepcao ja tenha o cadastro dele.
+  if (!formatos.ehMaiorDeIdade(dataNascimento)) {
+    throw new ErroHttp(400, formatos.MENSAGEM_MENOR_DE_IDADE);
+  }
+
   // Resposta igual para "e-mail ja usado" e "CPF ja tem conta": quem
   // tenta nao descobre qual dos dois ja existe.
   if (await usuarioPorEmail(email)) {

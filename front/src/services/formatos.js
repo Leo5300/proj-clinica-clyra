@@ -323,6 +323,36 @@ function validarNascimento(iso, agora = new Date()) {
 }
 
 // =====================================================================
+// IDADE
+// =====================================================================
+
+const MAIORIDADE = 18;
+
+// A mesma frase no app e na API.
+const MENSAGEM_MENOR_DE_IDADE =
+  'Menores de 18 anos não criam conta pelo app. Procure a recepção com um responsável.';
+
+// Anos completos: enquanto o aniversario do ano nao chega, conta um a
+// menos. Devolve null se a data for invalida.
+function idadeEm(iso, agora = new Date()) {
+  if (validarNascimento(iso, agora) !== null) return null;
+
+  const [ano, mes, dia] = iso.split('-').map(Number);
+  const mesAtual = agora.getMonth() + 1;
+  const faltaAniversario =
+    mesAtual < mes || (mesAtual === mes && agora.getDate() < dia);
+
+  return agora.getFullYear() - ano - (faltaAniversario ? 1 : 0);
+}
+
+// Quem faz 18 anos hoje ja e maior.
+function ehMaiorDeIdade(iso, agora = new Date()) {
+  const idade = idadeEm(iso, agora);
+
+  return idade !== null && idade >= MAIORIDADE;
+}
+
+// =====================================================================
 // REGISTRO PROFISSIONAL
 // =====================================================================
 
@@ -481,4 +511,8 @@ module.exports = {
   ESPECIALIDADE_MAXIMO,
   semAcento,
   validarNomeDeEspecialidade,
+  MAIORIDADE,
+  MENSAGEM_MENOR_DE_IDADE,
+  idadeEm,
+  ehMaiorDeIdade,
 };

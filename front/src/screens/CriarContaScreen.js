@@ -17,7 +17,9 @@ import { manterRegistroAtualizado } from '../services/push';
 import { salvarSessao } from '../services/sessao';
 import { brParaIso } from '../services/datas';
 import {
+  ehMaiorDeIdade,
   limparNome,
+  MENSAGEM_MENOR_DE_IDADE,
   mascararCpf,
   mascararData,
   normalizarEmail,
@@ -33,6 +35,16 @@ import {
 // pessoa corrigir antes de enviar -- mas quem decide e o servidor.
 
 const AREA_DE_TOQUE = { top: 11, bottom: 11, left: 11, right: 11 };
+
+// Data completa, valida e de menor de 18: devolve a orientacao. Enquanto a
+// data esta incompleta, nao acusa nada.
+function erroDeMenorDeIdade(texto) {
+  const iso = brParaIso(texto);
+
+  return iso && !validarNascimento(iso) && !ehMaiorDeIdade(iso)
+    ? MENSAGEM_MENOR_DE_IDADE
+    : null;
+}
 
 function Campo({ label, erro, children }) {
   const { cores } = useTema();
@@ -91,7 +103,8 @@ export default function CriarContaScreen({ navigation }) {
     if (!nascimentoIso) {
       novos.nascimento = 'Informe uma data válida, no formato dd/mm/aaaa.';
     } else {
-      const erroNascimento = validarNascimento(nascimentoIso);
+      const erroNascimento =
+        validarNascimento(nascimentoIso) ?? erroDeMenorDeIdade(nascimento);
       if (erroNascimento) novos.nascimento = erroNascimento;
     }
 
@@ -203,9 +216,16 @@ export default function CriarContaScreen({ navigation }) {
             <TextInput
               style={styles.input}
               value={nascimento}
-              onChangeText={alterar('nascimento', (v) =>
-                setNascimento(mascararData(v)),
-              )}
+              onChangeText={(v) => {
+                const texto = mascararData(v);
+
+                setNascimento(texto);
+                // Menor de idade fica sabendo assim que termina a data.
+                setErros((atuais) => ({
+                  ...atuais,
+                  nascimento: erroDeMenorDeIdade(texto),
+                }));
+              }}
               keyboardType="numeric"
               placeholder="dd/mm/aaaa"
               placeholderTextColor={cores.desativado}
