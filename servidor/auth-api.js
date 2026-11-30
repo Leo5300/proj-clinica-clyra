@@ -25,10 +25,12 @@ const regras = require('./regras');
 const formatos = require('./formatos');
 const sms = require('./sms');
 
-const PORTA = 3001;
+// Porta e endereco do armazenamento podem ser trocados por variavel de
+// ambiente, para testar numa copia do banco sem mexer no que esta no ar.
+const PORTA = Number(process.env.PORTA) || 3001;
 
 // Armazenamento interno. 127.0.0.1: so o proprio computador alcanca.
-const URL_DADOS = 'http://127.0.0.1:3000';
+const URL_DADOS = process.env.URL_DADOS || 'http://127.0.0.1:3000';
 
 const TODOS = ['recepcao', 'medico', 'paciente'];
 
@@ -1730,7 +1732,7 @@ const servidor = http.createServer(async (req, res) => {
 servidor.listen(PORTA, '0.0.0.0', () => {
   // Texto fixo, como no material da Aula 4: logins didaticos de teste.
   console.log(
-    'API da clinica em http://localhost:3001 (dados em http://127.0.0.1:3000)',
+    `API da clinica em http://localhost:${PORTA} (dados em ${URL_DADOS})`,
   );
   console.log('Logins de teste:');
   console.log('  recepcao@clinica.com / clinica123');
