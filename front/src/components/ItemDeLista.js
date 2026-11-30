@@ -18,6 +18,7 @@ export default function ItemDeLista({
   tabular = false,
   corDoTitulo = 'tinta',
   accessibilityLabel,
+  testID,
   style,
 }) {
   const { cores } = useTema();
@@ -58,13 +59,16 @@ export default function ItemDeLista({
     </View>
   );
 
-  if (!onPress) return conteudo;
+  if (!onPress) {
+    return testID ? <View testID={testID}>{conteudo}</View> : conteudo;
+  }
 
   return (
     <Pressionavel
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      testID={testID}
     >
       {conteudo}
     </Pressionavel>
