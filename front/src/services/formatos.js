@@ -226,10 +226,12 @@ function validarUf(texto) {
   return UFS.includes(normalizarUf(texto)) ? null : 'Escolha uma UF válida.';
 }
 
-// Segue a orientacao do NIST (SP 800-63B): o que protege e o tamanho,
-// aceitar colar e barrar senhas conhecidas. Nao ha regra de composicao
-// (maiuscula, simbolo). O servidor compara o texto como vem, entao nao ha
-// trim: so se recusa a senha feita apenas de espacos.
+// Segue em parte a orientacao do NIST (SP 800-63B): sem regra de
+// composicao (maiuscula, simbolo), colar permitido e senhas faceis
+// barradas. O minimo de 8 fica abaixo dos 15 que o NIST pede para senha
+// usada como unico fator, e a lista e curta (ver a decisao 007). O
+// servidor compara o texto como vem, entao nao ha trim: so se recusa a
+// senha feita apenas de espacos.
 function validarSenha(texto) {
   if (typeof texto !== 'string' || texto === '') return 'Informe a senha.';
 
@@ -323,6 +325,104 @@ function validarNascimento(iso, agora = new Date()) {
 }
 
 // =====================================================================
+// IDADE
+// =====================================================================
+
+const MAIORIDADE = 18;
+
+// A mesma frase no app e na API.
+const MENSAGEM_MENOR_DE_IDADE =
+  'Menores de 18 anos não criam conta pelo app. Procure a recepção com um responsável.';
+
+// Anos completos: enquanto o aniversario do ano nao chega, conta um a
+// menos. Devolve null se a data for invalida.
+function idadeEm(iso, agora = new Date()) {
+  if (validarNascimento(iso, agora) !== null) return null;
+
+  const [ano, mes, dia] = iso.split('-').map(Number);
+  const mesAtual = agora.getMonth() + 1;
+  const faltaAniversario =
+    mesAtual < mes || (mesAtual === mes && agora.getDate() < dia);
+
+  return agora.getFullYear() - ano - (faltaAniversario ? 1 : 0);
+}
+
+// Quem faz 18 anos hoje ja e maior.
+function ehMaiorDeIdade(iso, agora = new Date()) {
+  const idade = idadeEm(iso, agora);
+
+  return idade !== null && idade >= MAIORIDADE;
+}
+
+// =====================================================================
+// REGISTRO PROFISSIONAL
+// =====================================================================
+
+const REGISTRO_MAXIMO = 20;
+
+// Maiusculas e sem nenhum espaco: " 12345 / sp " vira "12345/SP".
+const normalizarRegistro = (texto) =>
+  String(texto ?? '').replace(/\s+/g, '').toUpperCase();
+
+// A regra e permissiva de proposito: o formato exato e o tamanho do numero
+// nao foram confirmados em fonte oficial. Ela so recusa o que claramente
+// nao e um registro. Sem conselho conhecido, basta nao estar vazio.
+function validarRegistro(texto, conselho) {
+  const registro = normalizarRegistro(texto);
+
+  if (!registro) return 'Informe o registro profissional.';
+
+  if (conselho === 'CRP') {
+    // Regional de 01 a 24, barra, numero.
+    return /^(0[1-9]|1\d|2[0-4])\/\d{1,6}$/.test(registro)
+      ? null
+      : 'Informe o CRP como região/número, por exemplo 04/12345.';
+  }
+
+  if (conselho === 'CRM') {
+    // Numero, barra, UF.
+    const partes = /^\d{1,7}\/([A-Z]{2})$/.exec(registro);
+
+    return partes && UFS.includes(partes[1])
+      ? null
+      : 'Informe o CRM como número/UF, por exemplo 12345/SP.';
+  }
+
+  return registro.length > REGISTRO_MAXIMO
+    ? `O registro pode ter no máximo ${REGISTRO_MAXIMO} caracteres.`
+    : null;
+}
+
+// =====================================================================
+// ESPECIALIDADE
+// =====================================================================
+
+const ESPECIALIDADE_MAXIMO = 60;
+
+// Forma de comparacao: "Psicanálise " e "psicanalise" sao o mesmo nome.
+// NFD separa a letra do acento, e a faixa abaixo apaga so os acentos.
+function semAcento(texto) {
+  return limparNome(texto)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function validarNomeDeEspecialidade(texto) {
+  const nome = limparNome(texto);
+
+  if (!nome) return 'Informe o nome da especialidade.';
+  if (CONTROLE.test(nome)) return 'O nome tem caracteres inválidos.';
+  if (!TEM_LETRA.test(nome)) return 'O nome precisa ter letras.';
+
+  if (nome.length > ESPECIALIDADE_MAXIMO) {
+    return `O nome pode ter no máximo ${ESPECIALIDADE_MAXIMO} caracteres.`;
+  }
+
+  return null;
+}
+
+// =====================================================================
 // HORARIOS
 // =====================================================================
 
@@ -407,4 +507,14 @@ module.exports = {
   minutosDaHora,
   validarFaixaDeHorario,
   faixasSeSobrepoem,
+  REGISTRO_MAXIMO,
+  normalizarRegistro,
+  validarRegistro,
+  ESPECIALIDADE_MAXIMO,
+  semAcento,
+  validarNomeDeEspecialidade,
+  MAIORIDADE,
+  MENSAGEM_MENOR_DE_IDADE,
+  idadeEm,
+  ehMaiorDeIdade,
 };

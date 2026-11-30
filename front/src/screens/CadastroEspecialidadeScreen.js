@@ -16,6 +16,11 @@ import {
   SessaoExpirada,
   ErroDaApi,
 } from '../services/api';
+import {
+  ESPECIALIDADE_MAXIMO,
+  limparNome,
+  validarNomeDeEspecialidade,
+} from '../services/formatos';
 
 // Cadastro e edicao (route.params.especialidade) de especialidade. So a
 // recepcao chega aqui; o servidor confere o perfil de novo ao gravar.
@@ -36,15 +41,15 @@ export default function CadastroEspecialidadeScreen({ navigation, route }) {
   const [salvando, setSalvando] = useState(false);
 
   const salvar = async () => {
-    const semNome = !nome.trim();
-    setErro(semNome ? 'Informe o nome da especialidade.' : null);
+    const erroNome = validarNomeDeEspecialidade(nome);
+    setErro(erroNome);
     setErroArea(area ? null : 'Escolha a área.');
-    if (semNome || !area) return;
+    if (erroNome || !area) return;
 
     setSalvando(true);
 
     try {
-      const dados = { nome: nome.trim(), area };
+      const dados = { nome: limparNome(nome), area };
 
       if (especialidade) {
         await atualizarEspecialidade(especialidade.id, dados);
@@ -92,6 +97,7 @@ export default function CadastroEspecialidadeScreen({ navigation, route }) {
               setErro(null);
             }}
             placeholder="Ex.: Psicologia clínica"
+            maxLength={ESPECIALIDADE_MAXIMO}
             placeholderTextColor={cores.desativado}
           />
           {erro && <Text style={styles.erroCampo}>{erro}</Text>}

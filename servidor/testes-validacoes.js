@@ -215,6 +215,76 @@ async function testarAutocadastro() {
   verificarRecusa('autocadastro: nascimento antes de 1900', await criar({ dataNascimento: '1899-12-31' }), 400, 'anterior a 1900');
 }
 
+async function testarRegistroEContato(token) {
+  const criar = (extra) =>
+    chamar('POST', '/medicos', {
+      token,
+      corpo: {
+        nome: 'Profissional de Teste',
+        especialidadeId: '1',
+        crm: '04/54321',
+        email: novoEmail('registro'),
+        ...extra,
+      },
+    });
+
+  // Especialidade 1 e de Psicologia (CRP) e a 7 e de Psiquiatria (CRM).
+  verificarRecusa('registro: CRP invalido', await criar({ crm: '99/1' }), 400, 'CRP');
+  verificarRecusa('registro: CRM com UF inexistente', await criar({ especialidadeId: '7', crm: '12345/XX' }), 400, 'CRM');
+  verificar('registro: CRP valido', 201, (await criar({})).status);
+
+  const crm = await criar({ especialidadeId: '7', crm: ' 12345 / sp ' });
+  verificar(
+    'registro: CRM valido gravado padronizado',
+    '201 12345/SP',
+    `${crm.status} ${crm.dados?.medico?.crm}`,
+  );
+
+  verificarRecusa('profissional: e-mail invalido', await criar({ email: 'a@b' }), 400, 'e-mail válido');
+  verificarRecusa('profissional: telefone invalido', await criar({ telefone: '123' }), 400, 'telefone com DDD');
+}
+
+async function testarEspecialidadeRepetida(token) {
+  const nome = `Orientação de Teste ${sufixo}`;
+  const criar = (valor) =>
+    chamar('POST', '/especialidades', {
+      token,
+      corpo: { nome: valor, area: 'Psicologia' },
+    });
+
+  verificar('especialidade: nome novo', 201, (await criar(nome)).status);
+  verificarRecusa(
+    'especialidade: repetida sem acento e em maiusculas',
+    await criar(`  ORIENTACAO   DE TESTE ${sufixo} `),
+    409,
+    'Já existe uma especialidade',
+  );
+}
+
+// "AAAA-MM-DD" de quem faz esta idade daqui a "dias" dias.
+function nascimentoDeQuemTem(anos, dias = 0) {
+  const hoje = new Date();
+  const data = new Date(
+    hoje.getFullYear() - anos,
+    hoje.getMonth(),
+    hoje.getDate() + dias,
+  );
+  const doisDigitos = (n) => String(n).padStart(2, '0');
+
+  return `${data.getFullYear()}-${doisDigitos(data.getMonth() + 1)}-${doisDigitos(data.getDate())}`;
+}
+
+async function testarIdade() {
+  const criar = (dataNascimento) =>
+    chamar('POST', '/auth/registrar', {
+      corpo: autocadastro({ dataNascimento }),
+    });
+
+  verificarRecusa('autocadastro: menor de idade', await criar(nascimentoDeQuemTem(15)), 400, 'Menores de 18');
+  verificarRecusa('autocadastro: 18 anos so amanha', await criar(nascimentoDeQuemTem(18, 1)), 400, 'Menores de 18');
+  verificar('autocadastro: adulto', 201, (await criar(nascimentoDeQuemTem(30))).status);
+}
+
 async function testarApi() {
   const login = await chamar('POST', '/login', {
     corpo: { email: 'recepcao@clinica.com', senha: 'clinica123' },
@@ -227,6 +297,9 @@ async function testarApi() {
   await testarCpfRepetido(token);
   await testarHorarios(token);
   await testarAutocadastro();
+  await testarRegistroEContato(token);
+  await testarEspecialidadeRepetida(token);
+  await testarIdade();
 }
 
 async function main() {

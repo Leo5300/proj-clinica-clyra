@@ -401,6 +401,12 @@ async function registrarPaciente({ corpo }) {
     throw new ErroHttp(400, erroNascimento);
   }
 
+  // Nao ha fluxo de responsavel legal: menor nao cria conta sozinho, mesmo
+  // que a recepcao ja tenha o cadastro dele.
+  if (!formatos.ehMaiorDeIdade(dataNascimento)) {
+    throw new ErroHttp(400, formatos.MENSAGEM_MENOR_DE_IDADE);
+  }
+
   // Resposta igual para "e-mail ja usado" e "CPF ja tem conta": quem
   // tenta nao descobre qual dos dois ja existe.
   if (await usuarioPorEmail(email)) {
@@ -759,9 +765,56 @@ function camposDoMedico(corpo) {
 }
 
 async function exigirEspecialidade(especialidadeId) {
-  if (!(await obter('especialidades', especialidadeId))) {
+  const especialidade = await obter('especialidades', especialidadeId);
+
+  if (!especialidade) {
     throw new ErroHttp(400, 'Escolha a especialidade do profissional.');
   }
+
+  return especialidade;
+}
+
+// A area da especialidade diz o conselho, e o conselho diz o formato do
+// registro. O campo continua se chamando crm (nome historico).
+function conferirRegistro(campos, especialidade) {
+  const conselho = CONSELHO_DA_AREA[especialidade.area] ?? null;
+  const erro = formatos.validarRegistro(campos.crm, conselho);
+
+  if (erro) {
+    throw new ErroHttp(400, erro);
+  }
+
+  campos.crm = formatos.normalizarRegistro(campos.crm);
+}
+
+// E-mail e telefone do profissional seguem as mesmas regras do paciente.
+// O e-mail e o login dele. Telefone e opcional.
+function conferirContato(campos, { exigirEmail }) {
+  const regrasDoContato = [
+    ['email', exigirEmail, formatos.validarEmail, formatos.normalizarEmail],
+    ['telefone', false, formatos.validarTelefone, formatos.normalizarTelefone],
+  ];
+
+  regrasDoContato.forEach(([campo, obrigatorio, validar, normalizar]) => {
+    const valor = campos[campo];
+    const vazio = valor === undefined || valor === null || valor === '';
+
+    if (vazio && !obrigatorio) {
+      return;
+    }
+
+    if (!vazio && typeof valor !== 'string') {
+      throw new ErroHttp(400, 'Dados do profissional inválidos.');
+    }
+
+    const erro = validar(valor);
+
+    if (erro) {
+      throw new ErroHttp(400, erro);
+    }
+
+    campos[campo] = normalizar(valor);
+  });
 }
 
 async function listarMedicos({ usuario }) {
@@ -804,7 +857,9 @@ async function criarMedico({ corpo }) {
     throw new ErroHttp(400, 'Informe nome, registro profissional e e-mail.');
   }
 
-  await exigirEspecialidade(campos.especialidadeId);
+  conferirRegistro(campos, await exigirEspecialidade(campos.especialidadeId));
+  // O formato vem antes da conferencia de e-mail ja usado.
+  conferirContato(campos, { exigirEmail: true });
 
   const email = normalizarEmail(campos.email);
 
@@ -850,7 +905,9 @@ async function atualizarMedico({ params, corpo }) {
     throw new ErroHttp(400, 'Informe nome e registro profissional.');
   }
 
-  await exigirEspecialidade(campos.especialidadeId);
+  conferirRegistro(campos, await exigirEspecialidade(campos.especialidadeId));
+  // Sem acesso, o e-mail pode ficar vazio; com acesso, a regra abaixo exige.
+  conferirContato(campos, { exigirEmail: false });
 
   // O e-mail do cadastro e o login do medico: os dois andam juntos.
   const usuarioDoMedico = await usuarioVinculado('medico', atual.id);
@@ -969,9 +1026,17 @@ async function gerarAcessoMedico({ params }) {
 // ESPECIALIDADES
 // =====================================================================
 
-function dadosDaEspecialidade(corpo) {
+// Duas especialidades nao podem ter o mesmo nome, ignorando acento e
+// maiuscula. Ao editar, a propria nao conta como repetida.
+async function dadosDaEspecialidade(corpo, idDoProprio) {
   if (!texto(corpo.nome)) {
     throw new ErroHttp(400, 'Informe o nome da especialidade.');
+  }
+
+  const erroNome = formatos.validarNomeDeEspecialidade(corpo.nome);
+
+  if (erroNome) {
+    throw new ErroHttp(400, erroNome);
   }
 
   if (!AREAS.includes(corpo.area)) {
@@ -981,7 +1046,23 @@ function dadosDaEspecialidade(corpo) {
     );
   }
 
-  return { ...semId(corpo), nome: corpo.nome.trim(), area: corpo.area };
+  const procurado = formatos.semAcento(corpo.nome);
+  const especialidades = await listar('especialidades');
+  const repetida = especialidades.find(
+    (e) =>
+      (idDoProprio === undefined || !mesmoId(e.id, idDoProprio)) &&
+      formatos.semAcento(e.nome) === procurado,
+  );
+
+  if (repetida) {
+    throw new ErroHttp(409, 'Já existe uma especialidade com este nome.');
+  }
+
+  return {
+    ...semId(corpo),
+    nome: formatos.limparNome(corpo.nome),
+    area: corpo.area,
+  };
 }
 
 async function especialidadeExistente(id) {
@@ -999,14 +1080,20 @@ async function listarEspecialidades() {
 }
 
 async function criarEspecialidade({ corpo }) {
-  return criado(await inserir('especialidades', dadosDaEspecialidade(corpo)));
+  return criado(
+    await inserir('especialidades', await dadosDaEspecialidade(corpo)),
+  );
 }
 
 async function atualizarEspecialidade({ params, corpo }) {
   const atual = await especialidadeExistente(params.id);
 
   return ok(
-    await substituir('especialidades', atual.id, dadosDaEspecialidade(corpo)),
+    await substituir(
+      'especialidades',
+      atual.id,
+      await dadosDaEspecialidade(corpo, atual.id),
+    ),
   );
 }
 
