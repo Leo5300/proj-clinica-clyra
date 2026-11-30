@@ -41,6 +41,7 @@ export default function Botao({
   desativado = false,
   compacto = false,
   accessibilityLabel,
+  testID,
   style,
 }) {
   const { cores } = useTema();
@@ -83,6 +84,7 @@ export default function Botao({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? titulo}
       accessibilityState={{ disabled: bloqueado, busy: carregando }}
+      testID={testID}
       style={style}
     >
       {deVidro ? (
