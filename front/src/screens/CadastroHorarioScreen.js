@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   ScrollView,
   Alert,
@@ -15,6 +14,7 @@ import { TopoDeTela } from '../components';
 import { Feather } from '@expo/vector-icons';
 import {
   buscarMedicos,
+  buscarHorarios,
   criarHorario,
   atualizarHorario,
   SessaoExpirada,
@@ -22,11 +22,17 @@ import {
   ErroDaApi,
 } from '../services/api';
 import { useUsuario } from '../services/sessao';
+import { especialidadeERegistro } from '../services/profissionais';
+import { normalizarHora, validarFaixaDeHorario } from '../services/formatos';
 import {
-  mascararHora,
-  normalizarHora,
-  validarFaixaDeHorario,
-} from '../services/formatos';
+  ATALHOS,
+  consultasNaFaixa,
+  faixaEmConflito,
+  faixasOcupadas,
+  opcoesDeFim,
+  opcoesDeInicio,
+  textoDaDuracao,
+} from '../services/faixas';
 
 const diasSemana = [
   'Segunda-feira',
@@ -37,6 +43,11 @@ const diasSemana = [
   'Sábado',
 ];
 
+// Na tela os dias aparecem sem "-feira", para caberem em duas linhas.
+const diaCurto = (dia) => dia.replace('-feira', '');
+
+// Os horarios sao escolhidos tocando em opcoes, sem digitar: o teclado
+// nunca abre, e o que se cruzaria com outro horario nem pode ser tocado.
 export default function CadastroHorarioScreen({ navigation, route }) {
   const { cores } = useTema();
   const styles = useMemo(() => criarEstilos(cores), [cores]);
@@ -47,23 +58,30 @@ export default function CadastroHorarioScreen({ navigation, route }) {
   const { usuario } = useUsuario();
   const ehMedico = usuario?.perfil === 'medico';
 
-  const [diaSemana, setDiaSemana] = useState(horario?.diaSemana || '');
-  const [horaInicio, setHoraInicio] = useState(horario?.horaInicio || '');
-  const [horaFim, setHoraFim] = useState(horario?.horaFim || '');
+  const original = {
+    medicoId: horario?.medicoId ? String(horario.medicoId) : '',
+    diaSemana: horario?.diaSemana ?? '',
+    horaInicio: normalizarHora(horario?.horaInicio) ?? '',
+    horaFim: normalizarHora(horario?.horaFim) ?? '',
+  };
 
-  const [medicoId, setMedicoId] = useState(
-    horario?.medicoId ? String(horario.medicoId) : '',
-  );
+  const [diaSemana, setDiaSemana] = useState(original.diaSemana);
+  const [horaInicio, setHoraInicio] = useState(original.horaInicio);
+  const [horaFim, setHoraFim] = useState(original.horaFim);
+  const [medicoId, setMedicoId] = useState(original.medicoId);
+  // Qual lista de horas esta aberta: 'inicio', 'fim' ou nenhuma.
+  const [aberto, setAberto] = useState(null);
 
   const [medicos, setMedicos] = useState([]);
   const [carregandoMedicos, setCarregandoMedicos] = useState(true);
+  const [horarios, setHorarios] = useState([]);
+  const [carregandoHorarios, setCarregandoHorarios] = useState(true);
+  const [falhaHorarios, setFalhaHorarios] = useState(false);
   const [salvando, setSalvando] = useState(false);
 
-  useEffect(() => {
-    if (usuario && !ehMedico) {
-      carregarMedicos();
-    }
-  }, [usuario, ehMedico]);
+  const irParaLogin = () => {
+    navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+  };
 
   const carregarMedicos = async () => {
     try {
@@ -73,7 +91,7 @@ export default function CadastroHorarioScreen({ navigation, route }) {
       setMedicos(dados);
     } catch (e) {
       if (e instanceof SessaoExpirada) {
-        navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+        irParaLogin();
         return;
       }
 
@@ -86,99 +104,300 @@ export default function CadastroHorarioScreen({ navigation, route }) {
     }
   };
 
-  const selecionarMedico = (medico) => {
-    setMedicoId(String(medico.id));
+  // Os horarios ja cadastrados servem para mostrar o que esta ocupado. Se
+  // a busca falhar, da para salvar mesmo assim: o servidor confere.
+  const carregarHorarios = async () => {
+    try {
+      setFalhaHorarios(false);
+      setHorarios(await buscarHorarios());
+    } catch (e) {
+      if (e instanceof SessaoExpirada) {
+        irParaLogin();
+        return;
+      }
+
+      setFalhaHorarios(true);
+    } finally {
+      setCarregandoHorarios(false);
+    }
   };
 
-  const validarHorario = () => {
-    if (!diaSemana) {
-      Alert.alert('Atenção', 'Selecione o dia da semana.');
-      return false;
+  useEffect(() => {
+    if (!usuario) return;
+
+    carregarHorarios();
+
+    if (!ehMedico) {
+      carregarMedicos();
+    }
+  }, [usuario, ehMedico]);
+
+  const idDoProfissional = ehMedico ? String(usuario?.vinculoId) : medicoId;
+  const medicoSelecionado = medicos.find(
+    (medico) => String(medico.id) === medicoId,
+  );
+  const podeEscolherHora = Boolean(
+    idDoProfissional && diaSemana && !carregandoHorarios,
+  );
+
+  const ocupadas = faixasOcupadas(horarios, {
+    medicoId: idDoProfissional,
+    diaSemana,
+    ignorarId: horario?.id,
+  });
+  const faixaCompleta = Boolean(horaInicio && horaFim);
+  const conflito =
+    faixaCompleta && diaSemana
+      ? faixaEmConflito(ocupadas, horaInicio, horaFim)
+      : null;
+
+  const mudou =
+    !horario ||
+    medicoId !== original.medicoId ||
+    diaSemana !== original.diaSemana ||
+    horaInicio !== original.horaInicio ||
+    horaFim !== original.horaFim;
+
+  // O que ainda impede de salvar. O texto aparece embaixo do botao.
+  const pendencia =
+    !ehMedico && !medicoId
+      ? 'Escolha o profissional.'
+      : !diaSemana
+        ? 'Escolha o dia da semana.'
+        : !faixaCompleta
+          ? 'Escolha o início e o fim.'
+          : conflito
+            ? 'Escolha um horário que não cruze com outro.'
+            : !mudou
+              ? 'Nada foi alterado.'
+              : null;
+
+  const escolherInicio = (hora) => {
+    setHoraInicio(hora);
+
+    // O fim escolhido antes so continua se ainda fizer sentido.
+    if (!opcoesDeFim(ocupadas, hora, horaFim).includes(horaFim)) {
+      setHoraFim('');
     }
 
-    if (!horaInicio || !horaFim) {
-      Alert.alert('Atenção', 'Informe o horário inicial e final.');
-      return false;
-    }
+    setAberto('fim');
+  };
 
-    if (!medicoId && !ehMedico) {
-      Alert.alert('Atenção', 'Selecione um profissional.');
-      return false;
-    }
+  const escolherFim = (hora) => {
+    setHoraFim(hora);
+    setAberto(null);
+  };
 
-    // Em minutos, nao em texto: como texto, "9:00" seria maior que "12:00".
+  const usarAtalho = (atalho) => {
+    setHoraInicio(atalho.horaInicio);
+    setHoraFim(atalho.horaFim);
+    setAberto(null);
+  };
+
+  const salvar = async () => {
     const erroDaFaixa = validarFaixaDeHorario(horaInicio, horaFim);
 
     if (erroDaFaixa) {
       Alert.alert('Horário inválido', erroDaFaixa);
-      return false;
-    }
-
-    return true;
-  };
-
-  
-const salvar = async () => {
-  if (!validarHorario()) return;
-
-  // "8:00" vai como "08:00", que e o formato que a API guarda.
-  const inicio = normalizarHora(horaInicio);
-  const fim = normalizarHora(horaFim);
-
-  // Id como texto: medicos cadastrados pela API tem id que nao e numero.
-  const dados = {
-    medicoId: ehMedico ? usuario.vinculoId : medicoId,
-    diaSemana,
-    horaInicio: inicio,
-    horaFim: fim,
-  };
-
-  // O servidor confere sobreposicao e faixa valida; a tela so mostra o
-  // que ele respondeu. Alert nativo, nunca window.alert (nao existe no
-  // aparelho).
-  try {
-    setSalvando(true);
-
-    if (horario) {
-      await atualizarHorario(horario.id, dados);
-    } else {
-      await criarHorario(dados);
-    }
-
-    Alert.alert(
-      horario ? 'Horário atualizado' : 'Horário cadastrado',
-      `${diaSemana}, das ${inicio} às ${fim}.`,
-      [{ text: 'OK', onPress: () => navigation.goBack() }],
-    );
-  } catch (e) {
-    if (e instanceof SessaoExpirada) {
-      navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
       return;
     }
 
-    if (e instanceof SemPermissao) {
+    // Id como texto: medicos cadastrados pela API tem id que nao e numero.
+    const dados = {
+      medicoId: ehMedico ? usuario.vinculoId : medicoId,
+      diaSemana,
+      horaInicio,
+      horaFim,
+    };
+
+    // O servidor confere sobreposicao e faixa valida; a tela so mostra o
+    // que ele respondeu. Alert nativo, nunca window.alert (nao existe no
+    // aparelho).
+    try {
+      setSalvando(true);
+
+      if (horario) {
+        await atualizarHorario(horario.id, dados);
+      } else {
+        await criarHorario(dados);
+      }
+
       Alert.alert(
-        'Sem permissão',
-        e.mensagem ?? 'Você não tem permissão para isso.',
+        horario ? 'Horário atualizado' : 'Horário cadastrado',
+        `${diaSemana}, das ${horaInicio} às ${horaFim}.`,
+        [{ text: 'OK', onPress: () => navigation.goBack() }],
       );
-      return;
+    } catch (e) {
+      if (e instanceof SessaoExpirada) {
+        irParaLogin();
+        return;
+      }
+
+      if (e instanceof SemPermissao) {
+        Alert.alert(
+          'Sem permissão',
+          e.mensagem ?? 'Você não tem permissão para isso.',
+        );
+        return;
+      }
+
+      Alert.alert(
+        'Não foi possível salvar o horário',
+        e instanceof ErroDaApi && e.mensagem
+          ? e.mensagem
+          : 'Confira a internet do celular e tente de novo.',
+      );
+      // Outra pessoa pode ter cadastrado um horario neste meio tempo.
+      carregarHorarios();
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const renderProfissional = () => {
+    if (ehMedico) {
+      return (
+        <Text style={styles.apoioTexto}>{usuario.nome}</Text>
+      );
     }
 
-    Alert.alert(
-      'Não foi possível salvar o horário',
-      e instanceof ErroDaApi && e.mensagem
-        ? e.mensagem
-        : 'Confira a internet do celular e tente de novo.',
+    if (carregandoMedicos) {
+      return (
+        <View style={styles.carregando}>
+          <ActivityIndicator size="small" color={cores.link} />
+          <Text style={styles.carregandoTexto}>
+            Carregando profissionais...
+          </Text>
+        </View>
+      );
+    }
+
+    // Depois de escolhido, a lista se fecha num cartao com "Trocar".
+    if (medicoSelecionado) {
+      return (
+        <TouchableOpacity
+          style={styles.cartaoEscolhido}
+          onPress={() => setMedicoId('')}
+          accessibilityRole="button"
+          accessibilityLabel="Trocar profissional"
+        >
+          <View style={styles.medicoInfo}>
+            <Text style={styles.medicoNome}>{medicoSelecionado.nome}</Text>
+            <Text style={styles.medicoDetalhe}>
+              {especialidadeERegistro(medicoSelecionado)}
+            </Text>
+          </View>
+          <Text style={styles.trocar}>Trocar</Text>
+        </TouchableOpacity>
+      );
+    }
+
+    return (
+      <View style={styles.medicosContainer}>
+        {medicos.map((medico) => (
+          <TouchableOpacity
+            key={String(medico.id)}
+            style={styles.medicoButton}
+            onPress={() => {
+              setMedicoId(String(medico.id));
+              setAberto(null);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Profissional ${medico.nome}`}
+          >
+            <View style={styles.medicoInfo}>
+              <Text style={styles.medicoNome}>{medico.nome}</Text>
+              <Text style={styles.medicoDetalhe}>
+                {especialidadeERegistro(medico)}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        ))}
+      </View>
     );
-  } finally {
-    setSalvando(false);
-  }
-};
+  };
 
-
-  const medicoSelecionado = medicos.find(
-    (medico) => String(medico.id) === medicoId,
+  const renderCampoDeHora = (qual, rotulo, valor, desativado) => (
+    <TouchableOpacity
+      style={[
+        styles.campoHora,
+        aberto === qual && styles.campoHoraAberto,
+        desativado && styles.desativado,
+      ]}
+      disabled={desativado}
+      onPress={() => setAberto(aberto === qual ? null : qual)}
+      accessibilityRole="button"
+      accessibilityLabel={`Escolher ${rotulo.toLowerCase()}`}
+      accessibilityState={{ disabled: desativado, expanded: aberto === qual }}
+    >
+      <Text style={styles.campoHoraRotulo}>{rotulo}</Text>
+      <Text style={styles.campoHoraValor}>{valor || '--:--'}</Text>
+    </TouchableOpacity>
   );
+
+  const renderOpcoesDeHora = () => {
+    if (!aberto || !podeEscolherHora) return null;
+
+    const ehInicio = aberto === 'inicio';
+    const opcoes = ehInicio
+      ? opcoesDeInicio(ocupadas, horaInicio)
+      : opcoesDeFim(ocupadas, horaInicio, horaFim).map((hora) => ({
+          hora,
+          livre: true,
+        }));
+
+    return (
+      <View style={styles.painel}>
+        <Text style={styles.painelTitulo}>
+          {ehInicio ? 'Começa às' : 'Termina às'}
+        </Text>
+
+        {opcoes.length === 0 && (
+          <Text style={styles.apoioTexto}>
+            Não há fim possível. Escolha outro início.
+          </Text>
+        )}
+
+        <View style={styles.grade}>
+          {opcoes.map(({ hora, livre }) => {
+            const selecionada = hora === (ehInicio ? horaInicio : horaFim);
+
+            return (
+              <TouchableOpacity
+                key={hora}
+                style={[
+                  styles.opcaoHora,
+                  selecionada && styles.opcaoSelecionada,
+                  !livre && styles.opcaoOcupada,
+                ]}
+                disabled={!livre}
+                onPress={() =>
+                  ehInicio ? escolherInicio(hora) : escolherFim(hora)
+                }
+                accessibilityRole="button"
+                accessibilityLabel={`${ehInicio ? 'Início' : 'Fim'} às ${hora}${livre ? '' : ', ocupado'}`}
+                accessibilityState={{ selected: selecionada, disabled: !livre }}
+              >
+                <Text
+                  style={[
+                    styles.opcaoTexto,
+                    selecionada && styles.opcaoTextoSelecionado,
+                    !livre && styles.opcaoTextoOcupado,
+                  ]}
+                >
+                  {hora}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
+
+  const textoDosOcupados = ocupadas
+    .map((h) => `${h.horaInicio} às ${h.horaFim}`)
+    .join(' e ');
 
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
@@ -188,142 +407,167 @@ const salvar = async () => {
       />
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.label}>Dia da semana</Text>
+        <Text style={styles.label}>Profissional</Text>
+        {renderProfissional()}
 
+        <Text style={styles.label}>Dia da semana</Text>
         <View style={styles.diasContainer}>
-          {diasSemana.map((dia) => (
-            <TouchableOpacity
-              key={dia}
-              style={[
-                styles.diaButton,
-                diaSemana === dia && styles.diaButtonSelecionado,
-              ]}
-              onPress={() => setDiaSemana(dia)}
-            >
-              <Text
+          {diasSemana.map((dia) => {
+            const selecionado = diaSemana === dia;
+
+            return (
+              <TouchableOpacity
+                key={dia}
                 style={[
-                  styles.diaButtonText,
-                  diaSemana === dia &&
-                    styles.diaButtonTextSelecionado,
+                  styles.diaButton,
+                  selecionado && styles.opcaoSelecionada,
                 ]}
+                onPress={() => {
+                  setDiaSemana(dia);
+                  setAberto(null);
+                }}
+                accessibilityRole="radio"
+                accessibilityLabel={dia}
+                accessibilityState={{ selected: selecionado }}
               >
-                {dia}
-              </Text>
-            </TouchableOpacity>
-          ))}
+                <Text
+                  style={[
+                    styles.opcaoTexto,
+                    selecionado && styles.opcaoTextoSelecionado,
+                  ]}
+                >
+                  {diaCurto(dia)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
-        <Text style={styles.label}>Profissional</Text>
+        <Text style={styles.label}>Horário</Text>
 
-        {ehMedico ? (
-          <Text style={styles.medicoSelecionadoText}>
-            Profissional: {usuario.nome}
+        {!podeEscolherHora ? (
+          <Text style={styles.apoioTexto}>
+            {idDoProfissional && diaSemana
+              ? 'Carregando a agenda...'
+              : 'Escolha o profissional e o dia para ver os horários livres.'}
           </Text>
-        ) : carregandoMedicos ? (
-          <View style={styles.loadingMedicos}>
-            <ActivityIndicator
-              size="small"
-              color={cores.link}
-            />
-
-            <Text style={styles.loadingText}>
-              Carregando profissionais...
-            </Text>
-          </View>
         ) : (
-          <View style={styles.medicosContainer}>
-            {medicos.map((medico) => {
+          <Text style={styles.apoioTexto}>
+            {falhaHorarios
+              ? 'Não deu para ver a agenda agora. O servidor confere ao salvar.'
+              : ocupadas.length
+                ? `Já ocupado neste dia: ${textoDosOcupados}.`
+                : 'Dia livre para este profissional.'}
+          </Text>
+        )}
+
+        {podeEscolherHora && (
+          <View style={styles.atalhos}>
+            {ATALHOS.map((atalho) => {
+              const bloqueado = Boolean(
+                faixaEmConflito(ocupadas, atalho.horaInicio, atalho.horaFim),
+              );
               const selecionado =
-                String(medico.id) === medicoId;
+                horaInicio === atalho.horaInicio && horaFim === atalho.horaFim;
 
               return (
                 <TouchableOpacity
-                  key={String(medico.id)}
+                  key={atalho.rotulo}
                   style={[
-                    styles.medicoButton,
-                    selecionado &&
-                      styles.medicoButtonSelecionado,
+                    styles.atalho,
+                    selecionado && !bloqueado && styles.opcaoSelecionada,
+                    bloqueado && styles.desativado,
                   ]}
-                  onPress={() => selecionarMedico(medico)}
+                  disabled={bloqueado}
+                  onPress={() => usarAtalho(atalho)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Atalho ${atalho.rotulo}`}
+                  accessibilityState={{
+                    selected: selecionado,
+                    disabled: bloqueado,
+                  }}
                 >
-                  <View style={styles.medicoInfo}>
-                    <Text
-                      style={[
-                        styles.medicoNome,
-                        selecionado &&
-                          styles.medicoNomeSelecionado,
-                      ]}
-                    >
-                      {medico.nome}
-                    </Text>
-
-                    <Text
-                      style={[
-                        styles.medicoId,
-                        selecionado &&
-                          styles.medicoIdSelecionado,
-                      ]}
-                    >
-                      ID: {medico.id}
-                    </Text>
-                  </View>
-
-                  {selecionado && (
-                    <Feather
-                      name="check"
-                      size={18}
-                      color={cores.selTexto}
-                    />
-                  )}
+                  <Text
+                    style={[
+                      styles.atalhoTitulo,
+                      selecionado && !bloqueado && styles.opcaoTextoSelecionado,
+                    ]}
+                  >
+                    {atalho.rotulo}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.atalhoDetalhe,
+                      selecionado && !bloqueado && styles.opcaoTextoSelecionado,
+                    ]}
+                  >
+                    {atalho.horaInicio} às {atalho.horaFim}
+                  </Text>
                 </TouchableOpacity>
               );
             })}
           </View>
         )}
 
-        {!ehMedico && medicoSelecionado && (
-          <Text style={styles.medicoSelecionadoText}>
-            Profissional selecionado: {medicoSelecionado.nome} (ID:{' '}
-            {medicoSelecionado.id})
-          </Text>
-        )}
+        <View style={styles.camposDeHora}>
+          {renderCampoDeHora(
+            'inicio',
+            'Horário inicial',
+            horaInicio,
+            !podeEscolherHora,
+          )}
+          {renderCampoDeHora(
+            'fim',
+            'Horário final',
+            horaFim,
+            !podeEscolherHora || !horaInicio,
+          )}
+        </View>
 
-        <Text style={styles.label}>Horário inicial</Text>
+        {renderOpcoesDeHora()}
 
-        <TextInput
-          style={styles.input}
-          value={horaInicio}
-          onChangeText={(valor) => setHoraInicio(mascararHora(valor))}
-          placeholder="Ex.: 08:00"
-          placeholderTextColor={cores.desativado}
-          keyboardType="number-pad"
-          maxLength={5}
-        />
-
-        <Text style={styles.label}>Horário final</Text>
-
-        <TextInput
-          style={styles.input}
-          value={horaFim}
-          onChangeText={(valor) => setHoraFim(mascararHora(valor))}
-          placeholder="Ex.: 12:00"
-          placeholderTextColor={cores.desativado}
-          keyboardType="number-pad"
-          maxLength={5}
-        />
+        {faixaCompleta && diaSemana ? (
+          <View style={[styles.resumo, conflito && styles.resumoComErro]}>
+            <Feather
+              name={conflito ? 'alert-circle' : 'check-circle'}
+              size={18}
+              color={conflito ? cores.alerta : cores.link}
+            />
+            <View style={styles.medicoInfo}>
+              <Text style={styles.resumoTitulo}>
+                {diaSemana}, das {horaInicio} às {horaFim}
+              </Text>
+              <Text
+                style={conflito ? styles.resumoErro : styles.medicoDetalhe}
+              >
+                {conflito
+                  ? `Cruza com o horário de ${conflito.horaInicio} às ${conflito.horaFim}.`
+                  : `${textoDaDuracao(horaInicio, horaFim)} · cabem ${consultasNaFaixa(horaInicio, horaFim)} consultas de 30 min`}
+              </Text>
+            </View>
+          </View>
+        ) : null}
 
         <TouchableOpacity
           style={[
             styles.saveButton,
-            salvando && styles.saveButtonDisabled,
+            (salvando || pendencia) && styles.desativado,
           ]}
           onPress={salvar}
-          disabled={salvando}
+          disabled={salvando || Boolean(pendencia)}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: salvando || Boolean(pendencia) }}
         >
           <Text style={styles.saveText}>
-            {salvando ? 'Salvando...' : 'Salvar horário'}
+            {salvando
+              ? 'Salvando...'
+              : horario
+                ? 'Salvar alterações'
+                : 'Salvar horário'}
           </Text>
         </TouchableOpacity>
+
+        {pendencia ? <Text style={styles.pendencia}>{pendencia}</Text> : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -331,150 +575,180 @@ const salvar = async () => {
 
 const criarEstilos = (cores) =>
   StyleSheet.create({
-    safe: {
-      flex: 1,
-      backgroundColor: cores.papel,
-    },
-
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 20,
-      paddingVertical: 14,
-    },
-
-    title: {
-      fontSize: 17,
-      fontFamily: fontes.textoForte,
-      color: cores.tinta,
-    },
-
-    headerSpace: {
-      width: 22,
-    },
-
-    content: {
-      padding: 20,
-      paddingBottom: 40,
-    },
-
+    safe: { flex: 1, backgroundColor: cores.papel },
+    content: { padding: 20, paddingBottom: 40 },
     label: {
       fontSize: 13,
       fontFamily: fontes.textoSemi,
       color: cores.tinta,
       marginBottom: 8,
-      marginTop: 14,
+      marginTop: 18,
     },
+    apoioTexto: { fontFamily: fontes.texto, fontSize: 13, color: cores.apoio },
+    desativado: { opacity: 0.4 },
 
-    diasContainer: {
-      gap: 8,
-    },
-
-    diaButton: {
-      backgroundColor: cores.superficie,
-      borderWidth: 1,
-      borderColor: cores.linha,
-      borderRadius: 10,
-      paddingVertical: 12,
-      paddingHorizontal: 14,
-    },
-
-    diaButtonSelecionado: {
-      backgroundColor: cores.acao,
-      borderColor: cores.acao,
-    },
-
-    diaButtonText: {
-      fontFamily: fontes.texto,
-      color: cores.tinta,
-      fontSize: 13,
-    },
-
-    diaButtonTextSelecionado: {
-      color: cores.sobreAcao,
-      fontFamily: fontes.textoSemi,
-    },
-
-    loadingMedicos: {
+    carregando: {
       flexDirection: 'row',
       alignItems: 'center',
+      gap: 10,
       backgroundColor: cores.superficie,
       borderWidth: 1,
       borderColor: cores.linha,
       borderRadius: 10,
       padding: 14,
     },
-
-    loadingText: {
+    carregandoTexto: {
       fontFamily: fontes.texto,
-      marginLeft: 10,
       color: cores.apoio,
       fontSize: 13,
     },
 
-    medicosContainer: {
-      gap: 8,
-    },
-
+    medicosContainer: { gap: 8 },
     medicoButton: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
       backgroundColor: cores.superficie,
       borderWidth: 1,
       borderColor: cores.linha,
-      borderRadius: 10,
+      borderRadius: 12,
       padding: 14,
     },
-
-    medicoButtonSelecionado: {
-      backgroundColor: cores.acao,
+    cartaoEscolhido: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: cores.lavandaSuave,
+      borderWidth: 1,
       borderColor: cores.acao,
+      borderRadius: 12,
+      padding: 14,
     },
-
-    medicoInfo: {
-      flex: 1,
-    },
-
+    medicoInfo: { flex: 1 },
     medicoNome: {
       color: cores.tinta,
       fontSize: 14,
       fontFamily: fontes.textoSemi,
     },
-
-    medicoNomeSelecionado: {
-      color: cores.sobreAcao,
-    },
-
-    medicoId: {
+    medicoDetalhe: {
       fontFamily: fontes.texto,
       color: cores.apoio,
       fontSize: 12,
       marginTop: 4,
     },
+    trocar: { fontFamily: fontes.textoSemi, fontSize: 13, color: cores.link },
 
-    medicoIdSelecionado: {
-      color: cores.sobreAcao,
-    },
-
-    medicoSelecionadoText: {
-      fontFamily: fontes.texto,
-      color: cores.link,
-      fontSize: 12,
-      marginTop: 8,
-    },
-
-    input: {
-      fontFamily: fontes.texto,
+    diasContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    diaButton: {
+      width: '31%',
+      flexGrow: 1,
+      minHeight: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
       backgroundColor: cores.superficie,
       borderWidth: 1,
       borderColor: cores.linha,
-      borderRadius: 10,
+      borderRadius: 12,
+    },
+
+    atalhos: { flexDirection: 'row', gap: 8, marginTop: 12 },
+    atalho: {
+      flex: 1,
+      minHeight: 52,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: cores.superficie,
+      borderWidth: 1,
+      borderColor: cores.linha,
+      borderRadius: 12,
+      paddingVertical: 8,
+    },
+    atalhoTitulo: {
+      fontFamily: fontes.textoSemi,
+      fontSize: 13,
+      color: cores.tinta,
+    },
+    atalhoDetalhe: {
+      fontFamily: fontes.texto,
+      fontSize: 11,
+      color: cores.apoio,
+      marginTop: 2,
+    },
+
+    camposDeHora: { flexDirection: 'row', gap: 8, marginTop: 12 },
+    campoHora: {
+      flex: 1,
+      backgroundColor: cores.superficie,
+      borderWidth: 1,
+      borderColor: cores.linha,
+      borderRadius: 12,
+      paddingVertical: 10,
       paddingHorizontal: 14,
-      paddingVertical: 12,
+    },
+    campoHoraAberto: { borderColor: cores.link, borderWidth: 2 },
+    campoHoraRotulo: {
+      fontFamily: fontes.texto,
+      fontSize: 11,
+      color: cores.apoio,
+    },
+    campoHoraValor: {
+      fontFamily: fontes.textoForte,
+      fontSize: 20,
+      color: cores.tinta,
+      marginTop: 2,
+    },
+
+    painel: { marginTop: 12 },
+    painelTitulo: {
+      fontFamily: fontes.textoSemi,
+      fontSize: 12,
+      color: cores.apoio,
+      marginBottom: 8,
+    },
+    grade: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    opcaoHora: {
+      width: 72,
+      minHeight: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: cores.superficie,
+      borderWidth: 1,
+      borderColor: cores.linha,
+      borderRadius: 12,
+    },
+    opcaoSelecionada: {
+      backgroundColor: cores.acao,
+      borderColor: cores.acao,
+    },
+    opcaoOcupada: { opacity: 0.35 },
+    opcaoTexto: { fontFamily: fontes.texto, fontSize: 14, color: cores.tinta },
+    opcaoTextoSelecionado: {
+      color: cores.sobreAcao,
+      fontFamily: fontes.textoSemi,
+    },
+    opcaoTextoOcupado: { textDecorationLine: 'line-through' },
+
+    resumo: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: cores.superficie,
+      borderWidth: 1,
+      borderColor: cores.linha,
+      borderRadius: 12,
+      padding: 14,
+      marginTop: 18,
+    },
+    resumoComErro: { borderColor: cores.alerta },
+    resumoTitulo: {
+      fontFamily: fontes.textoSemi,
       fontSize: 14,
       color: cores.tinta,
+    },
+    resumoErro: {
+      fontFamily: fontes.texto,
+      fontSize: 12,
+      color: cores.alerta,
+      marginTop: 4,
     },
 
     saveButton: {
@@ -482,17 +756,18 @@ const criarEstilos = (cores) =>
       borderRadius: 12,
       paddingVertical: 14,
       alignItems: 'center',
-      marginTop: 28,
+      marginTop: 24,
     },
-
-    saveButtonDisabled: {
-      opacity: 0.6,
-    },
-
     saveText: {
       color: cores.sobreAcao,
       fontSize: 14,
       fontFamily: fontes.textoForte,
     },
+    pendencia: {
+      fontFamily: fontes.texto,
+      fontSize: 12,
+      color: cores.apoio,
+      textAlign: 'center',
+      marginTop: 8,
+    },
   });
-
