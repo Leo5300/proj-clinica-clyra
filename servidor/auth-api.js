@@ -22,12 +22,15 @@
 const http = require('http');
 const crypto = require('crypto');
 const regras = require('./regras');
+const formatos = require('./formatos');
 const sms = require('./sms');
 
-const PORTA = 3001;
+// Porta e endereco do armazenamento podem ser trocados por variavel de
+// ambiente, para testar numa copia do banco sem mexer no que esta no ar.
+const PORTA = Number(process.env.PORTA) || 3001;
 
 // Armazenamento interno. 127.0.0.1: so o proprio computador alcanca.
-const URL_DADOS = 'http://127.0.0.1:3000';
+const URL_DADOS = process.env.URL_DADOS || 'http://127.0.0.1:3000';
 
 const TODOS = ['recepcao', 'medico', 'paciente'];
 
@@ -370,20 +373,32 @@ async function registrarPaciente({ corpo }) {
     );
   }
 
+  const erroNome = formatos.validarNome(nome);
+
+  if (erroNome) {
+    throw new ErroHttp(400, erroNome);
+  }
+
   if (!regras.validarCpf(cpf)) {
     throw new ErroHttp(400, 'CPF inválido. Confira os números digitados.');
   }
 
-  if (!email.includes('@')) {
-    throw new ErroHttp(400, 'E-mail inválido.');
+  const erroEmail = formatos.validarEmail(email);
+
+  if (erroEmail) {
+    throw new ErroHttp(400, erroEmail);
   }
 
-  if (senha.length < 8) {
-    throw new ErroHttp(400, 'A senha precisa ter pelo menos 8 caracteres.');
+  const erroSenha = formatos.validarSenha(senha);
+
+  if (erroSenha) {
+    throw new ErroHttp(400, erroSenha);
   }
 
-  if (!regras.dataDeNascimentoValida(dataNascimento)) {
-    throw new ErroHttp(400, 'Data de nascimento inválida.');
+  const erroNascimento = formatos.validarNascimento(dataNascimento);
+
+  if (erroNascimento) {
+    throw new ErroHttp(400, erroNascimento);
   }
 
   // Resposta igual para "e-mail ja usado" e "CPF ja tem conta": quem
@@ -415,10 +430,10 @@ async function registrarPaciente({ corpo }) {
     pacienteId = existente.id;
   } else {
     const paciente = await inserir('pacientes', {
-      nome: nome.trim(),
+      nome: formatos.limparNome(nome),
       cpf: regras.formatarCpf(cpf),
       dataNascimento,
-      email: email.trim(),
+      email: formatos.normalizarEmail(email),
     });
 
     pacienteId = paciente.id;
@@ -449,11 +464,10 @@ async function trocarSenha({ usuario, corpo }) {
     throw new ErroHttp(400, 'Senha atual incorreta.');
   }
 
-  if (typeof novaSenha !== 'string' || novaSenha.length < 8) {
-    throw new ErroHttp(
-      400,
-      'A nova senha precisa ter pelo menos 8 caracteres.',
-    );
+  const erroSenha = formatos.validarSenha(novaSenha);
+
+  if (erroSenha) {
+    throw new ErroHttp(400, erroSenha);
   }
 
   if (novaSenha === senhaAtual) {
@@ -556,17 +570,99 @@ async function obterPaciente({ usuario, params }) {
   return ok(pacienteParaPerfil(paciente, usuario.perfil));
 }
 
+// Confere e padroniza o cadastro do paciente antes de gravar. A
+// identificacao (nome, CPF e nascimento) so e conferida quando quem grava
+// e a recepcao: quando e o proprio paciente, esses tres campos vem do
+// cadastro e o que ele mandar e ignorado. Contato e endereco sao
+// opcionais, mas, se vierem preenchidos, precisam estar certos.
+function dadosDoPaciente(corpo, { conferirIdentificacao }) {
+  const registro = semId(corpo);
+  const falha = (mensagem) => {
+    throw new ErroHttp(400, mensagem);
+  };
+  const exigirTexto = (valor) => {
+    if (valor !== undefined && valor !== null && typeof valor !== 'string') {
+      falha('Dados do paciente inválidos.');
+    }
+  };
+
+  if (conferirIdentificacao) {
+    [registro.nome, registro.cpf, registro.dataNascimento].forEach(exigirTexto);
+
+    const erro =
+      formatos.validarNome(registro.nome) ??
+      formatos.validarCpf(registro.cpf) ??
+      formatos.validarNascimento(registro.dataNascimento);
+
+    if (erro) falha(erro);
+
+    registro.nome = formatos.limparNome(registro.nome);
+    registro.cpf = regras.formatarCpf(registro.cpf);
+  }
+
+  const opcionais = [
+    ['telefone', formatos.validarTelefone, formatos.normalizarTelefone],
+    ['email', formatos.validarEmail, formatos.normalizarEmail],
+    ['cep', formatos.validarCep, formatos.normalizarCep],
+    ['uf', formatos.validarUf, formatos.normalizarUf],
+  ];
+
+  opcionais.forEach(([campo, validar, normalizar]) => {
+    const valor = registro[campo];
+
+    exigirTexto(valor);
+
+    if (valor === undefined || valor === null || valor === '') {
+      return;
+    }
+
+    const erro = validar(valor);
+
+    if (erro) falha(erro);
+
+    registro[campo] = normalizar(valor);
+  });
+
+  return registro;
+}
+
+// Um CPF pertence a um unico paciente. No PUT, o proprio registro nao
+// conta como repetido.
+async function recusarCpfRepetido(cpf, idDoProprio) {
+  const pacientes = await listar('pacientes');
+  const repetido = pacientes.find(
+    (p) =>
+      regras.mesmoCpf(p.cpf, cpf) &&
+      (idDoProprio === undefined || !mesmoId(p.id, idDoProprio)),
+  );
+
+  if (repetido) {
+    throw new ErroHttp(409, 'Já existe um paciente com este CPF.');
+  }
+}
+
 async function criarPaciente({ corpo }) {
-  return criado(await inserir('pacientes', semId(corpo)));
+  const registro = dadosDoPaciente(corpo, { conferirIdentificacao: true });
+
+  await recusarCpfRepetido(registro.cpf);
+
+  return criado(await inserir('pacientes', registro));
 }
 
 async function atualizarPaciente({ usuario, params, corpo }) {
   const atual = await pacienteVisivel(usuario, params.id);
-  let registro = semId(corpo);
+  const ehPaciente = usuario.perfil === 'paciente';
+  let registro = dadosDoPaciente(corpo, {
+    conferirIdentificacao: !ehPaciente,
+  });
+
+  if (!ehPaciente) {
+    await recusarCpfRepetido(registro.cpf, atual.id);
+  }
 
   // Identificacao so muda pela recepcao, que confere documento. O que o
   // paciente mandar nesses campos e ignorado.
-  if (usuario.perfil === 'paciente') {
+  if (ehPaciente) {
     registro = {
       ...registro,
       nome: atual.nome,
@@ -664,7 +760,7 @@ function camposDoMedico(corpo) {
 
 async function exigirEspecialidade(especialidadeId) {
   if (!(await obter('especialidades', especialidadeId))) {
-    throw new ErroHttp(400, 'Escolha a especialidade do médico.');
+    throw new ErroHttp(400, 'Escolha a especialidade do profissional.');
   }
 }
 
@@ -686,7 +782,7 @@ async function obterMedico({ usuario, params }) {
   const medico = await obter('medicos', params.id);
 
   if (!medico) {
-    throw new ErroHttp(404, 'Médico não encontrado.');
+    throw new ErroHttp(404, 'Profissional não encontrado.');
   }
 
   const [usuarios, especialidades] = await Promise.all([
@@ -705,7 +801,7 @@ async function criarMedico({ corpo }) {
   const campos = camposDoMedico(corpo);
 
   if (!texto(campos.nome) || !texto(campos.crm) || !texto(campos.email)) {
-    throw new ErroHttp(400, 'Informe nome, CRM e e-mail.');
+    throw new ErroHttp(400, 'Informe nome, registro profissional e e-mail.');
   }
 
   await exigirEspecialidade(campos.especialidadeId);
@@ -745,13 +841,13 @@ async function atualizarMedico({ params, corpo }) {
   const atual = await obter('medicos', params.id);
 
   if (!atual) {
-    throw new ErroHttp(404, 'Médico não encontrado.');
+    throw new ErroHttp(404, 'Profissional não encontrado.');
   }
 
   const campos = camposDoMedico(corpo);
 
   if (!texto(campos.nome) || !texto(campos.crm)) {
-    throw new ErroHttp(400, 'Informe nome e CRM.');
+    throw new ErroHttp(400, 'Informe nome e registro profissional.');
   }
 
   await exigirEspecialidade(campos.especialidadeId);
@@ -765,7 +861,7 @@ async function atualizarMedico({ params, corpo }) {
     if (!novoEmail) {
       throw new ErroHttp(
         400,
-        'Este médico tem acesso ao app: informe o e-mail dele.',
+        'Este profissional tem acesso ao app: informe o e-mail dele.',
       );
     }
 
@@ -793,7 +889,7 @@ async function excluirMedico({ params }) {
   const medico = await obter('medicos', params.id);
 
   if (!medico) {
-    throw new ErroHttp(404, 'Médico não encontrado.');
+    throw new ErroHttp(404, 'Profissional não encontrado.');
   }
 
   const consultas = await listar('consultas');
@@ -805,7 +901,7 @@ async function excluirMedico({ params }) {
   ) {
     throw new ErroHttp(
       409,
-      'Este médico tem consulta marcada. Remarque ou cancele as consultas dele antes de excluir.',
+      'Este profissional tem consulta marcada. Remarque ou cancele as consultas dele antes de excluir.',
     );
   }
 
@@ -830,7 +926,7 @@ async function gerarAcessoMedico({ params }) {
   const medico = await obter('medicos', params.id);
 
   if (!medico) {
-    throw new ErroHttp(404, 'Médico não encontrado.');
+    throw new ErroHttp(404, 'Profissional não encontrado.');
   }
 
   const senhaTemporaria = gerarSenhaTemporaria();
@@ -846,7 +942,7 @@ async function gerarAcessoMedico({ params }) {
   }
 
   if (!texto(medico.email)) {
-    throw new ErroHttp(400, 'Cadastre o e-mail do médico antes.');
+    throw new ErroHttp(400, 'Cadastre o e-mail do profissional antes.');
   }
 
   const email = normalizarEmail(medico.email);
@@ -922,7 +1018,7 @@ async function excluirEspecialidade({ params }) {
   if (medicos.some((m) => mesmoId(m.especialidadeId, atual.id))) {
     throw new ErroHttp(
       409,
-      'Há médicos com esta especialidade. Altere a especialidade deles antes de excluir.',
+      'Há profissionais com esta especialidade. Altere a especialidade deles antes de excluir.',
     );
   }
 
@@ -951,12 +1047,18 @@ async function horarioVisivel(usuario, id) {
 
 // O medico so mexe na propria agenda: o medicoId que ele mandar e
 // trocado pelo dele.
-async function dadosDoHorario(usuario, corpo) {
+async function dadosDoHorario(usuario, corpo, idDoProprio) {
   const registro = semId(corpo);
 
   if (usuario.perfil === 'medico') {
     registro.medicoId = usuario.vinculoId;
   }
+
+  // "8:00" e "08:00" sao o mesmo horario: grava sempre com dois digitos.
+  // O que nao der para normalizar segue como veio, e a regra abaixo recusa.
+  ['horaInicio', 'horaFim'].forEach((campo) => {
+    registro[campo] = formatos.normalizarHora(registro[campo]) ?? registro[campo];
+  });
 
   const erro = regras.validarHorarioDeAtendimento(registro);
 
@@ -965,7 +1067,26 @@ async function dadosDoHorario(usuario, corpo) {
   }
 
   if (!(await obter('medicos', registro.medicoId))) {
-    throw new ErroHttp(400, 'Escolha o médico deste horário.');
+    throw new ErroHttp(400, 'Escolha o profissional deste horário.');
+  }
+
+  // Duas faixas do mesmo profissional no mesmo dia nao podem se cruzar.
+  // Faixas que apenas se tocam (08:00-12:00 e 12:00-18:00) sao validas, e
+  // ao editar a faixa nao e comparada com ela mesma.
+  const horarios = await listar('horarios');
+  const cruzada = horarios.find(
+    (h) =>
+      (idDoProprio === undefined || !mesmoId(h.id, idDoProprio)) &&
+      mesmoId(h.medicoId, registro.medicoId) &&
+      h.diaSemana === registro.diaSemana &&
+      formatos.faixasSeSobrepoem(h, registro),
+  );
+
+  if (cruzada) {
+    throw new ErroHttp(
+      409,
+      `Este horário cruza com o de ${cruzada.horaInicio} às ${cruzada.horaFim} do mesmo dia.`,
+    );
   }
 
   return registro;
@@ -991,7 +1112,11 @@ async function atualizarHorario({ usuario, params, corpo }) {
   const atual = await horarioVisivel(usuario, params.id);
 
   return ok(
-    await substituir('horarios', atual.id, await dadosDoHorario(usuario, corpo)),
+    await substituir(
+      'horarios',
+      atual.id,
+      await dadosDoHorario(usuario, corpo, atual.id),
+    ),
   );
 }
 
@@ -1054,7 +1179,7 @@ async function prepararConsulta(usuario, corpo, atual) {
   }
 
   if (!(await obter('medicos', medicoId))) {
-    throw new ErroHttp(400, 'Escolha o médico da consulta.');
+    throw new ErroHttp(400, 'Escolha o profissional da consulta.');
   }
 
   const consulta = { pacienteId, medicoId, data: corpo.data, hora: corpo.hora };
@@ -1126,13 +1251,13 @@ async function cancelarConsulta({ usuario, params }) {
 // horas, entao qualquer perfil pode consultar.
 async function consultarDisponibilidade({ query }) {
   if (!query.get('medicoId')) {
-    throw new ErroHttp(400, 'Informe o médico.');
+    throw new ErroHttp(400, 'Informe o profissional.');
   }
 
   const medico = await obter('medicos', query.get('medicoId'));
 
   if (!medico) {
-    throw new ErroHttp(404, 'Médico não encontrado.');
+    throw new ErroHttp(404, 'Profissional não encontrado.');
   }
 
   const ignorar = query.get('ignorarConsultaId');
@@ -1607,7 +1732,7 @@ const servidor = http.createServer(async (req, res) => {
 servidor.listen(PORTA, '0.0.0.0', () => {
   // Texto fixo, como no material da Aula 4: logins didaticos de teste.
   console.log(
-    'API da clinica em http://localhost:3001 (dados em http://127.0.0.1:3000)',
+    `API da clinica em http://localhost:${PORTA} (dados em ${URL_DADOS})`,
   );
   console.log('Logins de teste:');
   console.log('  recepcao@clinica.com / clinica123');

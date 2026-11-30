@@ -20,3 +20,14 @@ Usuarios de teste:
 
 Os tokens ficam em memoria: reiniciar o servidor encerra todas as sessoes.
 Isso e proposital - serve para testar o tratamento de 401 no app.
+
+Testes
+------
+Na raiz do projeto:
+
+    node --test servidor/regras.teste.js      (regras puras, sem servidor)
+    node servidor/testes-permissoes.js        (permissoes; com os servidores no ar)
+    node servidor/testes-validacoes.js        (validacoes; com os servidores no ar)
+
+Os dois ultimos criam dados: rode o json-server em uma COPIA do
+db_clinica.json, ou restaure o arquivo depois com git restore db_clinica.json.

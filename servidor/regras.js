@@ -8,6 +8,8 @@
 // Datas e horas seguem o fuso do computador que roda a API, o mesmo que
 // o app usa para mostrar as consultas.
 
+const formatos = require('./formatos');
+
 // Uma consulta ocupa [hora, hora + 30 min).
 const DURACAO_CONSULTA_MIN = 30;
 
@@ -287,33 +289,10 @@ function apenasDigitos(texto) {
   return String(texto ?? '').replace(/\D/g, '');
 }
 
-// Algoritmo dos digitos verificadores. Digitos todos iguais passam na
-// conta, mas nao sao CPF de ninguem: sao recusados antes.
+// O calculo mora em formatos.js, o mesmo arquivo do app. So aceita 11
+// numeros ou a mascara no lugar certo: "5.2.9.98224725" nao passa.
 function validarCpf(cpf) {
-  if (typeof cpf !== 'string' || !/^[\d.\-\s]+$/.test(cpf)) {
-    return false;
-  }
-
-  const digitos = apenasDigitos(cpf);
-
-  if (digitos.length !== 11 || /^(\d)\1{10}$/.test(digitos)) {
-    return false;
-  }
-
-  const numeros = digitos.split('').map(Number);
-
-  const verificador = (quantidade) => {
-    let soma = 0;
-
-    for (let i = 0; i < quantidade; i += 1) {
-      soma += numeros[i] * (quantidade + 1 - i);
-    }
-
-    const resto = soma % 11;
-    return resto < 2 ? 0 : 11 - resto;
-  };
-
-  return verificador(9) === numeros[9] && verificador(10) === numeros[10];
+  return typeof cpf === 'string' && formatos.cpfValido(cpf);
 }
 
 function formatarCpf(cpf) {
