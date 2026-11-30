@@ -96,4 +96,17 @@ describe('Agendamento de consulta', () => {
     await waitFor(() => expect(agendarLembrete).toHaveBeenCalledTimes(1));
     expect(agendarLembrete.mock.calls[0][0]).toMatchObject({ id: 99, hora: '14:00' });
   });
+
+  it('sem permissao de notificacao, confirma a consulta e avisa que nao havera lembrete', async () => {
+    criarConsulta.mockResolvedValue({ id: 99 });
+    agendarLembrete.mockResolvedValue({ agendado: false, motivo: 'sem-permissao' });
+    await abrirNoHorario();
+
+    await fireEvent.press(await screen.findByTestId('hora-09:00'));
+    await fireEvent.press(screen.getByTestId('botao-confirmar'));
+
+    const resumo = await screen.findByTestId('agendamento-sucesso');
+    expect(resumo).toHaveTextContent(/não haverá lembrete/);
+    expect(resumo).not.toHaveTextContent(/Lembrete agendado/);
+  });
 });
