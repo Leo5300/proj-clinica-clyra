@@ -379,8 +379,10 @@ async function registrarPaciente({ corpo }) {
     throw new ErroHttp(400, 'E-mail inválido.');
   }
 
-  if (senha.length < 8) {
-    throw new ErroHttp(400, 'A senha precisa ter pelo menos 8 caracteres.');
+  const erroSenha = formatos.validarSenha(senha);
+
+  if (erroSenha) {
+    throw new ErroHttp(400, erroSenha);
   }
 
   if (!regras.dataDeNascimentoValida(dataNascimento)) {
@@ -450,11 +452,10 @@ async function trocarSenha({ usuario, corpo }) {
     throw new ErroHttp(400, 'Senha atual incorreta.');
   }
 
-  if (typeof novaSenha !== 'string' || novaSenha.length < 8) {
-    throw new ErroHttp(
-      400,
-      'A nova senha precisa ter pelo menos 8 caracteres.',
-    );
+  const erroSenha = formatos.validarSenha(novaSenha);
+
+  if (erroSenha) {
+    throw new ErroHttp(400, erroSenha);
   }
 
   if (novaSenha === senhaAtual) {
