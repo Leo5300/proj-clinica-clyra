@@ -126,6 +126,7 @@ export default function FolhaDecisao({
               <View style={{ gap: espaco.xs, marginTop: espaco.xs }}>
                 {acaoPrincipal ? (
                   <Botao
+                    testID={acaoPrincipal.testID}
                     titulo={acaoPrincipal.titulo}
                     variante={acaoPrincipal.variante ?? 'solido'}
                     carregando={acaoPrincipal.carregando}
@@ -134,6 +135,7 @@ export default function FolhaDecisao({
                 ) : null}
                 {segunda ? (
                   <Botao
+                    testID={segunda.testID}
                     titulo={segunda.titulo}
                     variante="contorno"
                     desativado={acaoPrincipal?.carregando}
