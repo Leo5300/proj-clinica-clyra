@@ -78,7 +78,7 @@ export default function ComoChegarScreen({ navigation }) {
     : null;
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} testID="tela-como-chegar">
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
@@ -156,7 +156,7 @@ export default function ComoChegarScreen({ navigation }) {
             {CLINICA.nome}
           </Text>
 
-          <Text style={styles.cardText} selectable>
+          <Text style={styles.cardText} selectable testID="endereco-clinica">
             {CLINICA.endereco}
           </Text>
 
@@ -171,14 +171,18 @@ export default function ComoChegarScreen({ navigation }) {
                 posicao. Sem indicador, parece que o app travou. */}
             <ActivityIndicator color={cores.link} />
 
-            <Text style={styles.loadingText} accessibilityLiveRegion="polite">
+            <Text
+              style={styles.loadingText}
+              accessibilityLiveRegion="polite"
+              testID="indicador-carregando"
+            >
               Localizando você...
             </Text>
           </View>
         )}
 
         {permissaoNegada && (
-          <View style={styles.card}>
+          <View style={styles.card} testID="aviso-permissao">
             <Text style={styles.cardEyebrow}>
               Localização não liberada
             </Text>
@@ -195,6 +199,7 @@ export default function ComoChegarScreen({ navigation }) {
                   style={styles.botao}
                   onPress={localizar}
                   accessibilityRole="button"
+                  testID="botao-permitir"
                 >
                   <Text style={styles.botaoTexto}>
                     Permitir localização
@@ -217,6 +222,7 @@ export default function ComoChegarScreen({ navigation }) {
                   style={styles.botao}
                   onPress={() => Linking.openSettings()}
                   accessibilityRole="button"
+                  testID="link-ajustes"
                 >
                   <Text style={styles.botaoTexto}>
                     Abrir os ajustes do aparelho
@@ -229,7 +235,7 @@ export default function ComoChegarScreen({ navigation }) {
 
         {erro && (
           <View style={styles.card}>
-            <Text style={styles.erroTexto}>
+            <Text style={styles.erroTexto} testID="mensagem-erro">
               {erro}
             </Text>
 
@@ -237,6 +243,7 @@ export default function ComoChegarScreen({ navigation }) {
               style={styles.botao}
               onPress={localizar}
               accessibilityRole="button"
+              testID="botao-tentar-de-novo"
             >
               <Text style={styles.botaoTexto}>
                 Tentar de novo
@@ -251,7 +258,7 @@ export default function ComoChegarScreen({ navigation }) {
               Distância
             </Text>
 
-            <Text style={styles.destaque}>
+            <Text style={styles.destaque} testID="distancia">
               {formatarDistancia(distancia)}
             </Text>
 
@@ -281,6 +288,7 @@ export default function ComoChegarScreen({ navigation }) {
             style={styles.botao}
             onPress={localizar}
             accessibilityRole="button"
+            testID="botao-localizar"
           >
             <Text style={styles.botaoTexto}>
               Calcular distância até a clínica
