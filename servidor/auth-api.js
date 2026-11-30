@@ -986,9 +986,17 @@ async function gerarAcessoMedico({ params }) {
 // ESPECIALIDADES
 // =====================================================================
 
-function dadosDaEspecialidade(corpo) {
+// Duas especialidades nao podem ter o mesmo nome, ignorando acento e
+// maiuscula. Ao editar, a propria nao conta como repetida.
+async function dadosDaEspecialidade(corpo, idDoProprio) {
   if (!texto(corpo.nome)) {
     throw new ErroHttp(400, 'Informe o nome da especialidade.');
+  }
+
+  const erroNome = formatos.validarNomeDeEspecialidade(corpo.nome);
+
+  if (erroNome) {
+    throw new ErroHttp(400, erroNome);
   }
 
   if (!AREAS.includes(corpo.area)) {
@@ -998,7 +1006,23 @@ function dadosDaEspecialidade(corpo) {
     );
   }
 
-  return { ...semId(corpo), nome: corpo.nome.trim(), area: corpo.area };
+  const procurado = formatos.semAcento(corpo.nome);
+  const especialidades = await listar('especialidades');
+  const repetida = especialidades.find(
+    (e) =>
+      (idDoProprio === undefined || !mesmoId(e.id, idDoProprio)) &&
+      formatos.semAcento(e.nome) === procurado,
+  );
+
+  if (repetida) {
+    throw new ErroHttp(409, 'Já existe uma especialidade com este nome.');
+  }
+
+  return {
+    ...semId(corpo),
+    nome: formatos.limparNome(corpo.nome),
+    area: corpo.area,
+  };
 }
 
 async function especialidadeExistente(id) {
@@ -1016,14 +1040,20 @@ async function listarEspecialidades() {
 }
 
 async function criarEspecialidade({ corpo }) {
-  return criado(await inserir('especialidades', dadosDaEspecialidade(corpo)));
+  return criado(
+    await inserir('especialidades', await dadosDaEspecialidade(corpo)),
+  );
 }
 
 async function atualizarEspecialidade({ params, corpo }) {
   const atual = await especialidadeExistente(params.id);
 
   return ok(
-    await substituir('especialidades', atual.id, dadosDaEspecialidade(corpo)),
+    await substituir(
+      'especialidades',
+      atual.id,
+      await dadosDaEspecialidade(corpo, atual.id),
+    ),
   );
 }
 

@@ -362,6 +362,35 @@ function validarRegistro(texto, conselho) {
 }
 
 // =====================================================================
+// ESPECIALIDADE
+// =====================================================================
+
+const ESPECIALIDADE_MAXIMO = 60;
+
+// Forma de comparacao: "Psicanálise " e "psicanalise" sao o mesmo nome.
+// NFD separa a letra do acento, e a faixa abaixo apaga so os acentos.
+function semAcento(texto) {
+  return limparNome(texto)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function validarNomeDeEspecialidade(texto) {
+  const nome = limparNome(texto);
+
+  if (!nome) return 'Informe o nome da especialidade.';
+  if (CONTROLE.test(nome)) return 'O nome tem caracteres inválidos.';
+  if (!TEM_LETRA.test(nome)) return 'O nome precisa ter letras.';
+
+  if (nome.length > ESPECIALIDADE_MAXIMO) {
+    return `O nome pode ter no máximo ${ESPECIALIDADE_MAXIMO} caracteres.`;
+  }
+
+  return null;
+}
+
+// =====================================================================
 // HORARIOS
 // =====================================================================
 
@@ -449,4 +478,7 @@ module.exports = {
   REGISTRO_MAXIMO,
   normalizarRegistro,
   validarRegistro,
+  ESPECIALIDADE_MAXIMO,
+  semAcento,
+  validarNomeDeEspecialidade,
 };
