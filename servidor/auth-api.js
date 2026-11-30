@@ -781,6 +781,36 @@ function conferirRegistro(campos, especialidade) {
   campos.crm = formatos.normalizarRegistro(campos.crm);
 }
 
+// E-mail e telefone do profissional seguem as mesmas regras do paciente.
+// O e-mail e o login dele. Telefone e opcional.
+function conferirContato(campos, { exigirEmail }) {
+  const regrasDoContato = [
+    ['email', exigirEmail, formatos.validarEmail, formatos.normalizarEmail],
+    ['telefone', false, formatos.validarTelefone, formatos.normalizarTelefone],
+  ];
+
+  regrasDoContato.forEach(([campo, obrigatorio, validar, normalizar]) => {
+    const valor = campos[campo];
+    const vazio = valor === undefined || valor === null || valor === '';
+
+    if (vazio && !obrigatorio) {
+      return;
+    }
+
+    if (!vazio && typeof valor !== 'string') {
+      throw new ErroHttp(400, 'Dados do profissional inválidos.');
+    }
+
+    const erro = validar(valor);
+
+    if (erro) {
+      throw new ErroHttp(400, erro);
+    }
+
+    campos[campo] = normalizar(valor);
+  });
+}
+
 async function listarMedicos({ usuario }) {
   const [medicos, usuarios, especialidades] = await Promise.all([
     listar('medicos'),
@@ -822,6 +852,8 @@ async function criarMedico({ corpo }) {
   }
 
   conferirRegistro(campos, await exigirEspecialidade(campos.especialidadeId));
+  // O formato vem antes da conferencia de e-mail ja usado.
+  conferirContato(campos, { exigirEmail: true });
 
   const email = normalizarEmail(campos.email);
 
@@ -868,6 +900,8 @@ async function atualizarMedico({ params, corpo }) {
   }
 
   conferirRegistro(campos, await exigirEspecialidade(campos.especialidadeId));
+  // Sem acesso, o e-mail pode ficar vazio; com acesso, a regra abaixo exige.
+  conferirContato(campos, { exigirEmail: false });
 
   // O e-mail do cadastro e o login do medico: os dois andam juntos.
   const usuarioDoMedico = await usuarioVinculado('medico', atual.id);

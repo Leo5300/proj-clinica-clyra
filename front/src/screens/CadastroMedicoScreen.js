@@ -24,7 +24,15 @@ import {
   SessaoExpirada,
   ErroDaApi,
 } from '../services/api';
-import { normalizarRegistro, validarRegistro } from '../services/formatos';
+import {
+  mascararTelefone,
+  normalizarEmail,
+  normalizarRegistro,
+  normalizarTelefone,
+  validarEmail,
+  validarRegistro,
+  validarTelefone,
+} from '../services/formatos';
 
 // Exemplo mostrado no campo de registro, conforme o conselho.
 const EXEMPLO_DE_REGISTRO = { CRP: '04/12345', CRM: '12345/SP' };
@@ -126,9 +134,15 @@ export default function CadastroMedicoScreen({ navigation, route }) {
     if (!especialidadeId) novos.especialidade = 'Escolha a especialidade.';
     const erroRegistro = validarRegistro(crm, conselho);
     if (erroRegistro) novos.crm = erroRegistro;
-    if (!medico && !email.trim().includes('@')) {
-      novos.email = 'Informe o e-mail do profissional.';
+    // Obrigatorio no cadastro novo e para quem ja tem acesso; nos outros
+    // casos, so e conferido se vier preenchido.
+    if (!medico || temAcesso || email.trim()) {
+      const erroEmail = validarEmail(email);
+      if (erroEmail) novos.email = erroEmail;
     }
+
+    const erroTelefone = telefone.trim() ? validarTelefone(telefone) : null;
+    if (erroTelefone) novos.telefone = erroTelefone;
 
     setErros(novos);
     return Object.keys(novos).length === 0;
@@ -166,8 +180,8 @@ export default function CadastroMedicoScreen({ navigation, route }) {
       nome: nome.trim(),
       especialidadeId,
       crm: normalizarRegistro(crm),
-      email: email.trim(),
-      telefone: telefone.trim(),
+      email: normalizarEmail(email),
+      telefone: telefone.trim() ? normalizarTelefone(telefone) : '',
       endereco: endereco.trim(),
       fotoUri,
     };
@@ -358,7 +372,15 @@ export default function CadastroMedicoScreen({ navigation, route }) {
           nota="O profissional usa este e-mail para entrar no app."
           erro={erros.email}
         />
-        <Campo label="Telefone" value={telefone} onChangeText={setTelefone} keyboardType="phone-pad" />
+        <Campo
+          label="Telefone"
+          value={telefone}
+          onChangeText={(valor) => setTelefone(mascararTelefone(valor))}
+          keyboardType="phone-pad"
+          placeholder="(00) 00000-0000"
+          maxLength={15}
+          erro={erros.telefone}
+        />
         <Campo label="Endereço" value={endereco} onChangeText={setEndereco} />
 
         <TouchableOpacity
