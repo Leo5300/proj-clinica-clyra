@@ -1034,7 +1034,7 @@ async function horarioVisivel(usuario, id) {
 
 // O medico so mexe na propria agenda: o medicoId que ele mandar e
 // trocado pelo dele.
-async function dadosDoHorario(usuario, corpo) {
+async function dadosDoHorario(usuario, corpo, idDoProprio) {
   const registro = semId(corpo);
 
   if (usuario.perfil === 'medico') {
@@ -1055,6 +1055,25 @@ async function dadosDoHorario(usuario, corpo) {
 
   if (!(await obter('medicos', registro.medicoId))) {
     throw new ErroHttp(400, 'Escolha o médico deste horário.');
+  }
+
+  // Duas faixas do mesmo profissional no mesmo dia nao podem se cruzar.
+  // Faixas que apenas se tocam (08:00-12:00 e 12:00-18:00) sao validas, e
+  // ao editar a faixa nao e comparada com ela mesma.
+  const horarios = await listar('horarios');
+  const cruzada = horarios.find(
+    (h) =>
+      (idDoProprio === undefined || !mesmoId(h.id, idDoProprio)) &&
+      mesmoId(h.medicoId, registro.medicoId) &&
+      h.diaSemana === registro.diaSemana &&
+      formatos.faixasSeSobrepoem(h, registro),
+  );
+
+  if (cruzada) {
+    throw new ErroHttp(
+      409,
+      `Este horário cruza com o de ${cruzada.horaInicio} às ${cruzada.horaFim} do mesmo dia.`,
+    );
   }
 
   return registro;
@@ -1080,7 +1099,11 @@ async function atualizarHorario({ usuario, params, corpo }) {
   const atual = await horarioVisivel(usuario, params.id);
 
   return ok(
-    await substituir('horarios', atual.id, await dadosDoHorario(usuario, corpo)),
+    await substituir(
+      'horarios',
+      atual.id,
+      await dadosDoHorario(usuario, corpo, atual.id),
+    ),
   );
 }
 
