@@ -323,6 +323,45 @@ function validarNascimento(iso, agora = new Date()) {
 }
 
 // =====================================================================
+// REGISTRO PROFISSIONAL
+// =====================================================================
+
+const REGISTRO_MAXIMO = 20;
+
+// Maiusculas e sem nenhum espaco: " 12345 / sp " vira "12345/SP".
+const normalizarRegistro = (texto) =>
+  String(texto ?? '').replace(/\s+/g, '').toUpperCase();
+
+// A regra e permissiva de proposito: o formato exato e o tamanho do numero
+// nao foram confirmados em fonte oficial. Ela so recusa o que claramente
+// nao e um registro. Sem conselho conhecido, basta nao estar vazio.
+function validarRegistro(texto, conselho) {
+  const registro = normalizarRegistro(texto);
+
+  if (!registro) return 'Informe o registro profissional.';
+
+  if (conselho === 'CRP') {
+    // Regional de 01 a 24, barra, numero.
+    return /^(0[1-9]|1\d|2[0-4])\/\d{1,6}$/.test(registro)
+      ? null
+      : 'Informe o CRP como região/número, por exemplo 04/12345.';
+  }
+
+  if (conselho === 'CRM') {
+    // Numero, barra, UF.
+    const partes = /^\d{1,7}\/([A-Z]{2})$/.exec(registro);
+
+    return partes && UFS.includes(partes[1])
+      ? null
+      : 'Informe o CRM como número/UF, por exemplo 12345/SP.';
+  }
+
+  return registro.length > REGISTRO_MAXIMO
+    ? `O registro pode ter no máximo ${REGISTRO_MAXIMO} caracteres.`
+    : null;
+}
+
+// =====================================================================
 // HORARIOS
 // =====================================================================
 
@@ -407,4 +446,7 @@ module.exports = {
   minutosDaHora,
   validarFaixaDeHorario,
   faixasSeSobrepoem,
+  REGISTRO_MAXIMO,
+  normalizarRegistro,
+  validarRegistro,
 };

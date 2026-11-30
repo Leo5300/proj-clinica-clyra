@@ -759,9 +759,26 @@ function camposDoMedico(corpo) {
 }
 
 async function exigirEspecialidade(especialidadeId) {
-  if (!(await obter('especialidades', especialidadeId))) {
+  const especialidade = await obter('especialidades', especialidadeId);
+
+  if (!especialidade) {
     throw new ErroHttp(400, 'Escolha a especialidade do profissional.');
   }
+
+  return especialidade;
+}
+
+// A area da especialidade diz o conselho, e o conselho diz o formato do
+// registro. O campo continua se chamando crm (nome historico).
+function conferirRegistro(campos, especialidade) {
+  const conselho = CONSELHO_DA_AREA[especialidade.area] ?? null;
+  const erro = formatos.validarRegistro(campos.crm, conselho);
+
+  if (erro) {
+    throw new ErroHttp(400, erro);
+  }
+
+  campos.crm = formatos.normalizarRegistro(campos.crm);
 }
 
 async function listarMedicos({ usuario }) {
@@ -804,7 +821,7 @@ async function criarMedico({ corpo }) {
     throw new ErroHttp(400, 'Informe nome, registro profissional e e-mail.');
   }
 
-  await exigirEspecialidade(campos.especialidadeId);
+  conferirRegistro(campos, await exigirEspecialidade(campos.especialidadeId));
 
   const email = normalizarEmail(campos.email);
 
@@ -850,7 +867,7 @@ async function atualizarMedico({ params, corpo }) {
     throw new ErroHttp(400, 'Informe nome e registro profissional.');
   }
 
-  await exigirEspecialidade(campos.especialidadeId);
+  conferirRegistro(campos, await exigirEspecialidade(campos.especialidadeId));
 
   // O e-mail do cadastro e o login do medico: os dois andam juntos.
   const usuarioDoMedico = await usuarioVinculado('medico', atual.id);

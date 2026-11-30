@@ -24,6 +24,10 @@ import {
   SessaoExpirada,
   ErroDaApi,
 } from '../services/api';
+import { normalizarRegistro, validarRegistro } from '../services/formatos';
+
+// Exemplo mostrado no campo de registro, conforme o conselho.
+const EXEMPLO_DE_REGISTRO = { CRP: '04/12345', CRM: '12345/SP' };
 
 function Campo({ label, erro, nota, ...inputProps }) {
   const { cores } = useTema();
@@ -120,7 +124,8 @@ export default function CadastroMedicoScreen({ navigation, route }) {
 
     if (!nome.trim()) novos.nome = 'Informe o nome.';
     if (!especialidadeId) novos.especialidade = 'Escolha a especialidade.';
-    if (!crm.trim()) novos.crm = `Informe o ${conselho ?? 'registro'}.`;
+    const erroRegistro = validarRegistro(crm, conselho);
+    if (erroRegistro) novos.crm = erroRegistro;
     if (!medico && !email.trim().includes('@')) {
       novos.email = 'Informe o e-mail do profissional.';
     }
@@ -160,7 +165,7 @@ export default function CadastroMedicoScreen({ navigation, route }) {
     const dados = {
       nome: nome.trim(),
       especialidadeId,
-      crm: crm.trim(),
+      crm: normalizarRegistro(crm),
       email: email.trim(),
       telefone: telefone.trim(),
       endereco: endereco.trim(),
@@ -332,9 +337,16 @@ export default function CadastroMedicoScreen({ navigation, route }) {
           )}
         </View>
         <Campo
-          label={conselho ?? 'Registro (CRP ou CRM)'}
+          label={
+            conselho
+              ? `${conselho} (ex.: ${EXEMPLO_DE_REGISTRO[conselho]})`
+              : 'Registro (CRP ou CRM)'
+          }
           value={crm}
           onChangeText={setCrm}
+          placeholder={EXEMPLO_DE_REGISTRO[conselho]}
+          autoCapitalize="characters"
+          maxLength={20}
           erro={erros.crm}
         />
         <Campo
