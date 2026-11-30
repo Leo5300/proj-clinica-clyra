@@ -3,6 +3,9 @@
 # dependencies
 node_modules/
 
+# Relatorio de cobertura dos testes (npm run test:coverage)
+coverage/
+
 # Expo
 .expo/
 dist/
