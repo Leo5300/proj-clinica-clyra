@@ -24,6 +24,7 @@ import {
 } from '../services/api';
 import { consultarCep } from '../services/viacep';
 import { tirarFoto, CameraNegada } from '../services/camera';
+import { BANDEIRAS } from '../components/bandeirasDosEstados';
 import { brParaIso } from '../services/datas';
 import {
   limparNome,
@@ -533,6 +534,16 @@ export default function CadastroPacienteScreen({ navigation, route }) {
                 accessibilityState={{ selected: selecionada }}
                 accessibilityLabel={`UF ${sigla}`}
               >
+                {/* Em cima da sigla, para as duas letras nao sumirem. */}
+                {selecionada && (
+                  <Image
+                    source={BANDEIRAS[sigla]}
+                    style={styles.ufBandeira}
+                    resizeMode="contain"
+                    fadeDuration={0}
+                    accessible={false}
+                  />
+                )}
                 <Text
                   style={[
                     styles.ufTexto,
@@ -674,17 +685,19 @@ const criarEstilos = (cores) =>
     },
     erroCampo: { fontFamily: fontes.texto, fontSize: 12, color: cores.alerta, marginTop: 6 },
     ufLista: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    // Tamanho igual com ou sem bandeira: a grade nao pula ao tocar.
     ufOpcao: {
-      minWidth: 48,
-      minHeight: 44,
+      width: 52,
+      minHeight: 58,
       alignItems: 'center',
       justifyContent: 'center',
+      gap: 3,
       backgroundColor: cores.superficie,
       borderWidth: 1,
       borderColor: cores.linha,
       borderRadius: 12,
-      paddingHorizontal: 10,
     },
+    ufBandeira: { width: 32, height: 22 },
     ufOpcaoSelecionada: {
       backgroundColor: cores.lavandaSuave,
       borderColor: cores.acao,
