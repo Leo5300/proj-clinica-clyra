@@ -71,7 +71,14 @@ function Campo({ label, erro, travado, ...inputProps }) {
         editable={!travado}
         {...inputProps}
       />
-      {erro && <Text style={styles.erroCampo}>{erro}</Text>}
+      {erro && (
+        <Text
+          style={styles.erroCampo}
+          testID={inputProps.testID ? `${inputProps.testID}-erro` : undefined}
+        >
+          {erro}
+        </Text>
+      )}
     </View>
   );
 }
@@ -339,6 +346,7 @@ export default function CadastroPacienteScreen({ navigation, route }) {
           onPress={escolherFoto}
           accessibilityRole="button"
           accessibilityLabel={fotoUri ? 'Trocar foto' : 'Adicionar foto'}
+          testID="botao-foto"
         >
           {fotoUri ? (
             <Image
@@ -392,6 +400,7 @@ export default function CadastroPacienteScreen({ navigation, route }) {
 
       <Campo
         label="Nome"
+        testID="campo-nome"
         value={nome}
         onChangeText={setNome}
         erro={erros.nome}
@@ -400,6 +409,7 @@ export default function CadastroPacienteScreen({ navigation, route }) {
 
       <Campo
         label="CPF"
+        testID="campo-cpf"
         value={cpf}
         onChangeText={(valor) => setCpf(mascararCpf(valor))}
         keyboardType="numeric"
@@ -411,6 +421,7 @@ export default function CadastroPacienteScreen({ navigation, route }) {
 
       <Campo
         label="Data de nascimento"
+        testID="campo-nascimento"
         value={dataNascimento}
         onChangeText={(valor) => setDataNascimento(mascararData(valor))}
         keyboardType="numeric"
@@ -545,6 +556,7 @@ export default function CadastroPacienteScreen({ navigation, route }) {
         ]}
         onPress={salvar}
         disabled={salvando}
+        testID="botao-salvar"
       >
         <Text style={styles.salvarText}>
           {salvando ? 'Salvando...' : 'Salvar'}
@@ -577,7 +589,11 @@ export default function CadastroPacienteScreen({ navigation, route }) {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView
+      style={styles.safe}
+      edges={['left', 'right', 'bottom']}
+      testID="tela-cadastro-paciente"
+    >
       <TopoDeTela titulo={titulo} aoVoltar={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.form}>
