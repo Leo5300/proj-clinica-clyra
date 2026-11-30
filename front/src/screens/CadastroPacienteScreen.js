@@ -25,6 +25,25 @@ import {
 } from '../services/api';
 import { consultarCep } from '../services/viacep';
 import { brParaIso } from '../services/datas';
+import {
+  limparNome,
+  mascararCep,
+  mascararCpf,
+  mascararData,
+  mascararTelefone,
+  normalizarCep,
+  normalizarEmail,
+  normalizarTelefone,
+  normalizarUf,
+  UFS,
+  validarCep,
+  validarCpf,
+  validarEmail,
+  validarNascimento,
+  validarNome,
+  validarTelefone,
+  validarUf,
+} from '../services/formatos';
 
 // Uma tela, tres modos:
 //   recepcao (padrao)          -> cadastro e edicao completos;
@@ -38,14 +57,6 @@ import { brParaIso } from '../services/datas';
 function isoParaBr(iso) {
   const [ano, mes, dia] = String(iso ?? '').split('-');
   return ano && mes && dia ? `${dia}/${mes}/${ano}` : '';
-}
-
-function mascararData(texto) {
-  const d = texto.replace(/\D/g, '').slice(0, 8);
-
-  return d
-    .replace(/^(\d{2})(\d)/, '$1/$2')
-    .replace(/^(\d{2})\/(\d{2})(\d)/, '$1/$2/$3');
 }
 
 function Campo({ label, erro, travado, ...inputProps }) {
@@ -215,18 +226,37 @@ export default function CadastroPacienteScreen({ navigation, route }) {
     setFotoUri(resultado.assets[0].uri);
   };
 
-  // O servidor aceita dados incompletos da recepção, então o aplicativo
-  // protege o cadastro. Erro aparece embaixo do campo.
+  // Validar aqui poupa a viagem ate o servidor e mostra o erro embaixo do
+  // campo. Contato e endereco sao opcionais, mas, se vierem preenchidos,
+  // precisam estar certos.
   const validar = () => {
     const novos = {};
 
     if (!meusDados) {
-      if (!nome.trim()) novos.nome = 'Informe o nome.';
-      if (!cpf.trim()) novos.cpf = 'Informe o CPF.';
-      if (!brParaIso(dataNascimento)) {
-        novos.dataNascimento = 'Informe uma data válida, no formato dd/mm/aaaa.';
-      }
+      const erroNome = validarNome(nome);
+      if (erroNome) novos.nome = erroNome;
+
+      const erroCpf = validarCpf(cpf);
+      if (erroCpf) novos.cpf = erroCpf;
+
+      const nascimentoIso = brParaIso(dataNascimento);
+      const erroNascimento = nascimentoIso
+        ? validarNascimento(nascimentoIso)
+        : 'Informe uma data válida, no formato dd/mm/aaaa.';
+      if (erroNascimento) novos.dataNascimento = erroNascimento;
     }
+
+    const opcionais = [
+      ['telefone', telefone, validarTelefone],
+      ['email', email, validarEmail],
+      ['cep', cep, validarCep],
+      ['uf', uf, validarUf],
+    ];
+
+    opcionais.forEach(([campo, valor, validador]) => {
+      const erroDoCampo = valor.trim() ? validador(valor) : null;
+      if (erroDoCampo) novos[campo] = erroDoCampo;
+    });
 
     setErros(novos);
     return Object.keys(novos).length === 0;
@@ -236,16 +266,17 @@ export default function CadastroPacienteScreen({ navigation, route }) {
     if (!validar()) return;
 
     const dados = {
-      nome: nome.trim(),
-      cpf: cpf.trim(),
+      nome: limparNome(nome),
+      // Sempre com a mascara, mesmo que o cadastro antigo nao tivesse.
+      cpf: mascararCpf(cpf),
       dataNascimento: brParaIso(dataNascimento) ?? paciente?.dataNascimento,
-      telefone: telefone.trim(),
-      email: email.trim(),
-      cep: cep.trim(),
+      telefone: telefone.trim() ? normalizarTelefone(telefone) : '',
+      email: normalizarEmail(email),
+      cep: cep.trim() ? normalizarCep(cep) : '',
       logradouro: logradouro.trim(),
       bairro: bairro.trim(),
       cidade: cidade.trim(),
-      uf: uf.trim(),
+      uf: normalizarUf(uf),
       // Mesma divida tecnica consciente do medico: e a URI local do
       // cache do aparelho, nao a imagem em si. Subir a imagem de
       // verdade exige POST com upload de arquivo, fora do escopo desta
@@ -382,8 +413,9 @@ export default function CadastroPacienteScreen({ navigation, route }) {
       <Campo
         label="CPF"
         value={cpf}
-        onChangeText={setCpf}
+        onChangeText={(valor) => setCpf(mascararCpf(valor))}
         keyboardType="numeric"
+        maxLength={14}
         placeholder="000.000.000-00"
         erro={erros.cpf}
         travado={meusDados}
@@ -409,8 +441,11 @@ export default function CadastroPacienteScreen({ navigation, route }) {
       <Campo
         label="Telefone"
         value={telefone}
-        onChangeText={setTelefone}
+        onChangeText={(valor) => setTelefone(mascararTelefone(valor))}
         keyboardType="phone-pad"
+        maxLength={15}
+        placeholder="(00) 00000-0000"
+        erro={erros.telefone}
       />
 
       <Campo
@@ -419,6 +454,7 @@ export default function CadastroPacienteScreen({ navigation, route }) {
         onChangeText={setEmail}
         keyboardType="email-address"
         autoCapitalize="none"
+        erro={erros.email}
       />
 
       <Text style={styles.secao}>Endereço</Text>
@@ -431,7 +467,7 @@ export default function CadastroPacienteScreen({ navigation, route }) {
             style={[styles.input, styles.cepInput]}
             placeholderTextColor={cores.desativado}
             value={cep}
-            onChangeText={setCep}
+            onChangeText={(valor) => setCep(mascararCep(valor))}
             onBlur={buscarEnderecoPorCep}
             keyboardType="numeric"
             maxLength={9}
@@ -446,6 +482,8 @@ export default function CadastroPacienteScreen({ navigation, route }) {
           )}
         </View>
       </View>
+
+      {erros.cep && <Text style={styles.erroCampo}>{erros.cep}</Text>}
 
       {avisoCep && (
         <View style={styles.aviso}>
@@ -476,13 +514,41 @@ export default function CadastroPacienteScreen({ navigation, route }) {
         onChangeText={setCidade}
       />
 
-      <Campo
-        label="UF"
-        value={uf}
-        onChangeText={setUf}
-        maxLength={2}
-        autoCapitalize="characters"
-      />
+      <View style={styles.campo}>
+        <Text style={styles.label}>UF</Text>
+
+        <View style={styles.ufLista}>
+          {UFS.map((sigla) => {
+            const selecionada = uf === sigla;
+
+            return (
+              <TouchableOpacity
+                key={sigla}
+                style={[
+                  styles.ufOpcao,
+                  selecionada && styles.ufOpcaoSelecionada,
+                ]}
+                // Tocar de novo desmarca: a UF e opcional.
+                onPress={() => setUf(selecionada ? '' : sigla)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: selecionada }}
+                accessibilityLabel={`UF ${sigla}`}
+              >
+                <Text
+                  style={[
+                    styles.ufTexto,
+                    selecionada && styles.ufTextoSelecionado,
+                  ]}
+                >
+                  {sigla}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {erros.uf && <Text style={styles.erroCampo}>{erros.uf}</Text>}
+      </View>
 
       <TouchableOpacity
         style={[
@@ -603,6 +669,24 @@ const criarEstilos = (cores) =>
       color: cores.apoio,
     },
     erroCampo: { fontFamily: fontes.texto, fontSize: 12, color: cores.alerta, marginTop: 6 },
+    ufLista: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    ufOpcao: {
+      minWidth: 48,
+      minHeight: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: cores.superficie,
+      borderWidth: 1,
+      borderColor: cores.linha,
+      borderRadius: 12,
+      paddingHorizontal: 10,
+    },
+    ufOpcaoSelecionada: {
+      backgroundColor: cores.lavandaSuave,
+      borderColor: cores.acao,
+    },
+    ufTexto: { fontFamily: fontes.texto, fontSize: 14, color: cores.tinta },
+    ufTextoSelecionado: { color: cores.link, fontFamily: fontes.textoForte },
     notaTravada: {
       fontFamily: fontes.texto,
       fontSize: 12,
