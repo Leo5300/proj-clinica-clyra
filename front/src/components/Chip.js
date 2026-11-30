@@ -18,6 +18,7 @@ export default function Chip({
   onPress,
   accessibilityLabel,
   style,
+  testID,
 }) {
   const { cores, movimentoReduzido } = useTema();
   // Com "reduzir movimento", a cor troca direto.
@@ -33,6 +34,7 @@ export default function Chip({
   return (
     <Pressionavel
       onPress={aoTocar}
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected: selecionado }}
