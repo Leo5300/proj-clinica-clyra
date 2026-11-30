@@ -16,7 +16,17 @@ import { registrarPaciente, ErroDaApi } from '../services/api';
 import { manterRegistroAtualizado } from '../services/push';
 import { salvarSessao } from '../services/sessao';
 import { brParaIso } from '../services/datas';
-import { mascararCpf, mascararData, cpfValido } from '../services/formatos';
+import {
+  limparNome,
+  mascararCpf,
+  mascararData,
+  normalizarEmail,
+  validarCpf,
+  validarEmail,
+  validarNascimento,
+  validarNome,
+  validarSenha,
+} from '../services/formatos';
 
 // Autocadastro: so cria conta de PACIENTE. Medico e recepcao recebem o
 // acesso da clinica. As validacoes daqui sao as mesmas do servidor, para a
@@ -72,31 +82,24 @@ export default function CriarContaScreen({ navigation }) {
     const novos = {};
     const nascimentoIso = brParaIso(nascimento);
 
-    if (!nome.trim()) {
-      novos.nome = 'Informe seu nome completo.';
-    }
+    const erroNome = validarNome(nome);
+    if (erroNome) novos.nome = erroNome;
 
-    if (!cpfValido(cpf)) {
-      novos.cpf = 'CPF inválido. Confira os números.';
-    }
+    const erroCpf = validarCpf(cpf);
+    if (erroCpf) novos.cpf = erroCpf;
 
     if (!nascimentoIso) {
       novos.nascimento = 'Informe uma data válida, no formato dd/mm/aaaa.';
     } else {
-      const [ano, mes, dia] = nascimentoIso.split('-').map(Number);
-
-      if (new Date(ano, mes - 1, dia) > new Date()) {
-        novos.nascimento = 'A data de nascimento não pode estar no futuro.';
-      }
+      const erroNascimento = validarNascimento(nascimentoIso);
+      if (erroNascimento) novos.nascimento = erroNascimento;
     }
 
-    if (!email.trim().includes('@')) {
-      novos.email = 'Informe um e-mail válido.';
-    }
+    const erroEmail = validarEmail(email);
+    if (erroEmail) novos.email = erroEmail;
 
-    if (senha.length < 8) {
-      novos.senha = 'A senha precisa ter pelo menos 8 caracteres.';
-    }
+    const erroSenha = validarSenha(senha);
+    if (erroSenha) novos.senha = erroSenha;
 
     if (confirmacao !== senha) {
       novos.confirmacao = 'As duas senhas não conferem.';
@@ -116,10 +119,10 @@ export default function CriarContaScreen({ navigation }) {
 
     try {
       const dados = await registrarPaciente({
-        nome: nome.trim(),
+        nome: limparNome(nome),
         cpf,
         dataNascimento: nascimentoIso,
-        email: email.trim(),
+        email: normalizarEmail(email),
         senha,
         aceiteTermos: aceite,
       });
