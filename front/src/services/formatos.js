@@ -250,6 +250,130 @@ function validarSenha(texto) {
   return null;
 }
 
+// Digitos verificadores do CPF. So passa com 11 numeros puros ou com a
+// mascara no lugar certo (000.000.000-00): "5.2.9.98224725" tem os mesmos
+// numeros e nao e um CPF digitado direito. Digitos todos iguais fecham a
+// conta, mas nao sao CPF de ninguem.
+function cpfValido(texto) {
+  const bruto = String(texto ?? '').trim();
+
+  if (!/^(\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})$/.test(bruto)) {
+    return false;
+  }
+
+  const numeros = digitos(bruto);
+
+  if (/^(\d)\1{10}$/.test(numeros)) {
+    return false;
+  }
+
+  const lista = numeros.split('').map(Number);
+
+  const verificador = (quantidade) => {
+    let soma = 0;
+
+    for (let i = 0; i < quantidade; i += 1) {
+      soma += lista[i] * (quantidade + 1 - i);
+    }
+
+    const resto = soma % 11;
+    return resto < 2 ? 0 : 11 - resto;
+  };
+
+  return verificador(9) === lista[9] && verificador(10) === lista[10];
+}
+
+function validarCpf(texto) {
+  if (!String(texto ?? '').trim()) return 'Informe o CPF.';
+
+  return cpfValido(texto) ? null : 'CPF inválido. Confira os números.';
+}
+
+const ANO_MINIMO_NASCIMENTO = 1900;
+
+// Recebe AAAA-MM-DD, que e como o servidor guarda. "agora" entra por
+// parametro para o teste nao depender do dia em que roda.
+function validarNascimento(iso, agora = new Date()) {
+  const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));
+
+  if (!partes) return 'Data de nascimento inválida.';
+
+  const ano = Number(partes[1]);
+  const mes = Number(partes[2]);
+  const dia = Number(partes[3]);
+  const data = new Date(ano, mes - 1, dia);
+
+  // new Date aceita 31/02 e "corrige" para marco: conferir os campos de
+  // volta pega a data que nao existe no calendario.
+  if (
+    data.getFullYear() !== ano ||
+    data.getMonth() !== mes - 1 ||
+    data.getDate() !== dia
+  ) {
+    return 'Data de nascimento inválida.';
+  }
+
+  if (ano < ANO_MINIMO_NASCIMENTO) {
+    return `A data de nascimento não pode ser anterior a ${ANO_MINIMO_NASCIMENTO}.`;
+  }
+
+  if (data > agora) return 'A data de nascimento não pode estar no futuro.';
+
+  return null;
+}
+
+// =====================================================================
+// HORARIOS
+// =====================================================================
+
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+// "8:00" vira "08:00". Devolve null se nao for uma hora do dia.
+function normalizarHora(texto) {
+  const partes = /^(\d{1,2}):(\d{2})$/.exec(String(texto ?? '').trim());
+
+  if (!partes) return null;
+
+  const hora = `${partes[1].padStart(2, '0')}:${partes[2]}`;
+
+  return HORA.test(hora) ? hora : null;
+}
+
+// Minutos desde a meia-noite. Comparar "9:00" e "12:00" como texto da
+// errado ("9" vem depois de "1"); comparar minutos nao.
+function minutosDaHora(texto) {
+  const hora = normalizarHora(texto);
+
+  if (hora === null) return null;
+
+  return Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
+}
+
+function validarFaixaDeHorario(inicio, fim) {
+  const minutosInicio = minutosDaHora(inicio);
+  const minutosFim = minutosDaHora(fim);
+
+  if (minutosInicio === null || minutosFim === null) {
+    return 'Informe os horários no formato HH:MM, por exemplo 08:00.';
+  }
+
+  if (minutosInicio >= minutosFim) {
+    return 'O horário inicial deve ser menor que o horário final.';
+  }
+
+  return null;
+}
+
+// Duas faixas ({ horaInicio, horaFim }) se sobrepoem quando uma comeca
+// antes de a outra terminar. Encostar (uma acaba as 12:00 e a outra
+// comeca as 12:00) nao e sobrepor.
+function faixasSeSobrepoem(a, b) {
+  return (
+    minutosDaHora(a.horaInicio) < minutosDaHora(b.horaFim) &&
+    minutosDaHora(b.horaInicio) < minutosDaHora(a.horaFim)
+  );
+}
+
 module.exports = {
   UFS,
   DDDS,
@@ -257,6 +381,7 @@ module.exports = {
   EMAIL_MAXIMO,
   SENHA_MINIMA,
   SENHA_MAXIMA,
+  ANO_MINIMO_NASCIMENTO,
   digitos,
   semCodigoDoPais,
   mascararCpf,
@@ -275,4 +400,11 @@ module.exports = {
   validarCep,
   validarUf,
   validarSenha,
+  cpfValido,
+  validarCpf,
+  validarNascimento,
+  normalizarHora,
+  minutosDaHora,
+  validarFaixaDeHorario,
+  faixasSeSobrepoem,
 };
