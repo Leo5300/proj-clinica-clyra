@@ -191,6 +191,75 @@ describe('senha', () => {
   });
 });
 
+describe('registro profissional', () => {
+  test('normaliza: maiusculas e sem espacos', () => {
+    assert.equal(f.normalizarRegistro(' 12345 / sp '), '12345/SP');
+    assert.equal(f.normalizarRegistro(undefined), '');
+  });
+
+  test('CRP: regional de 01 a 24 e numero', () => {
+    ['04/12345', '01/1', '24/123456'].forEach((r) =>
+      assert.equal(f.validarRegistro(r, 'CRP'), null, r),
+    );
+    ['00/123', '25/123', '4/12345', '04-12345', '04/1234567', '12345/SP'].forEach(
+      (r) => assert.match(f.validarRegistro(r, 'CRP'), /CRP/, r),
+    );
+  });
+
+  test('CRM: numero e UF que existe', () => {
+    ['45678/RJ', '1/sp', '1234567/MG'].forEach((r) =>
+      assert.equal(f.validarRegistro(r, 'CRM'), null, r),
+    );
+    ['45678/XX', '45678', '12345678/SP', 'RJ/45678'].forEach((r) =>
+      assert.match(f.validarRegistro(r, 'CRM'), /CRM/, r),
+    );
+  });
+
+  test('sem conselho: so exige texto de ate 20 caracteres', () => {
+    assert.equal(f.validarRegistro('abc 1', null), null);
+    assert.ok(f.validarRegistro('   ', null));
+    assert.match(f.validarRegistro('1'.repeat(21), null), /no máximo 20/);
+  });
+});
+
+describe('especialidade', () => {
+  test('semAcento iguala acento, caixa e espacos', () => {
+    assert.equal(f.semAcento('  Psicanálise '), 'psicanalise');
+    assert.equal(f.semAcento('PSICOLOGIA   CLÍNICA'), 'psicologia clinica');
+  });
+
+  test('nome obrigatorio, com letras e ate 60 caracteres', () => {
+    assert.equal(f.validarNomeDeEspecialidade('Neuropsicologia'), null);
+    assert.equal(f.validarNomeDeEspecialidade('a'.repeat(60)), null);
+    assert.match(f.validarNomeDeEspecialidade('a'.repeat(61)), /no máximo 60/);
+    assert.ok(f.validarNomeDeEspecialidade('  '));
+    assert.ok(f.validarNomeDeEspecialidade('123'));
+    assert.ok(f.validarNomeDeEspecialidade('Luto\u0000'));
+  });
+});
+
+describe('idade', () => {
+  const hoje = new Date(2026, 10, 30, 9, 0);
+
+  test('conta anos completos', () => {
+    assert.equal(f.idadeEm('2000-11-30', hoje), 26);
+    assert.equal(f.idadeEm('2000-12-01', hoje), 25);
+    assert.equal(f.idadeEm('data ruim', hoje), null);
+  });
+
+  test('18 anos exatos e maior; 17 anos e 364 dias nao', () => {
+    assert.equal(f.ehMaiorDeIdade('2008-11-30', hoje), true);
+    assert.equal(f.ehMaiorDeIdade('2008-12-01', hoje), false);
+    assert.equal(f.idadeEm('2008-12-01', hoje), 17);
+  });
+
+  test('aniversario de 18 amanha ainda e menor', () => {
+    const vespera = new Date(2026, 10, 29, 23, 59);
+
+    assert.equal(f.ehMaiorDeIdade('2008-11-30', vespera), false);
+  });
+});
+
 describe('horarios', () => {
   test('normaliza 8:00 para 08:00 e recusa hora que nao existe', () => {
     assert.equal(f.normalizarHora('8:00'), '08:00');
