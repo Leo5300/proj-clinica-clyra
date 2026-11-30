@@ -758,7 +758,7 @@ function camposDoMedico(corpo) {
 
 async function exigirEspecialidade(especialidadeId) {
   if (!(await obter('especialidades', especialidadeId))) {
-    throw new ErroHttp(400, 'Escolha a especialidade do médico.');
+    throw new ErroHttp(400, 'Escolha a especialidade do profissional.');
   }
 }
 
@@ -780,7 +780,7 @@ async function obterMedico({ usuario, params }) {
   const medico = await obter('medicos', params.id);
 
   if (!medico) {
-    throw new ErroHttp(404, 'Médico não encontrado.');
+    throw new ErroHttp(404, 'Profissional não encontrado.');
   }
 
   const [usuarios, especialidades] = await Promise.all([
@@ -799,7 +799,7 @@ async function criarMedico({ corpo }) {
   const campos = camposDoMedico(corpo);
 
   if (!texto(campos.nome) || !texto(campos.crm) || !texto(campos.email)) {
-    throw new ErroHttp(400, 'Informe nome, CRM e e-mail.');
+    throw new ErroHttp(400, 'Informe nome, registro profissional e e-mail.');
   }
 
   await exigirEspecialidade(campos.especialidadeId);
@@ -839,13 +839,13 @@ async function atualizarMedico({ params, corpo }) {
   const atual = await obter('medicos', params.id);
 
   if (!atual) {
-    throw new ErroHttp(404, 'Médico não encontrado.');
+    throw new ErroHttp(404, 'Profissional não encontrado.');
   }
 
   const campos = camposDoMedico(corpo);
 
   if (!texto(campos.nome) || !texto(campos.crm)) {
-    throw new ErroHttp(400, 'Informe nome e CRM.');
+    throw new ErroHttp(400, 'Informe nome e registro profissional.');
   }
 
   await exigirEspecialidade(campos.especialidadeId);
@@ -859,7 +859,7 @@ async function atualizarMedico({ params, corpo }) {
     if (!novoEmail) {
       throw new ErroHttp(
         400,
-        'Este médico tem acesso ao app: informe o e-mail dele.',
+        'Este profissional tem acesso ao app: informe o e-mail dele.',
       );
     }
 
@@ -887,7 +887,7 @@ async function excluirMedico({ params }) {
   const medico = await obter('medicos', params.id);
 
   if (!medico) {
-    throw new ErroHttp(404, 'Médico não encontrado.');
+    throw new ErroHttp(404, 'Profissional não encontrado.');
   }
 
   const consultas = await listar('consultas');
@@ -899,7 +899,7 @@ async function excluirMedico({ params }) {
   ) {
     throw new ErroHttp(
       409,
-      'Este médico tem consulta marcada. Remarque ou cancele as consultas dele antes de excluir.',
+      'Este profissional tem consulta marcada. Remarque ou cancele as consultas dele antes de excluir.',
     );
   }
 
@@ -924,7 +924,7 @@ async function gerarAcessoMedico({ params }) {
   const medico = await obter('medicos', params.id);
 
   if (!medico) {
-    throw new ErroHttp(404, 'Médico não encontrado.');
+    throw new ErroHttp(404, 'Profissional não encontrado.');
   }
 
   const senhaTemporaria = gerarSenhaTemporaria();
@@ -940,7 +940,7 @@ async function gerarAcessoMedico({ params }) {
   }
 
   if (!texto(medico.email)) {
-    throw new ErroHttp(400, 'Cadastre o e-mail do médico antes.');
+    throw new ErroHttp(400, 'Cadastre o e-mail do profissional antes.');
   }
 
   const email = normalizarEmail(medico.email);
@@ -1016,7 +1016,7 @@ async function excluirEspecialidade({ params }) {
   if (medicos.some((m) => mesmoId(m.especialidadeId, atual.id))) {
     throw new ErroHttp(
       409,
-      'Há médicos com esta especialidade. Altere a especialidade deles antes de excluir.',
+      'Há profissionais com esta especialidade. Altere a especialidade deles antes de excluir.',
     );
   }
 
@@ -1065,7 +1065,7 @@ async function dadosDoHorario(usuario, corpo, idDoProprio) {
   }
 
   if (!(await obter('medicos', registro.medicoId))) {
-    throw new ErroHttp(400, 'Escolha o médico deste horário.');
+    throw new ErroHttp(400, 'Escolha o profissional deste horário.');
   }
 
   // Duas faixas do mesmo profissional no mesmo dia nao podem se cruzar.
@@ -1177,7 +1177,7 @@ async function prepararConsulta(usuario, corpo, atual) {
   }
 
   if (!(await obter('medicos', medicoId))) {
-    throw new ErroHttp(400, 'Escolha o médico da consulta.');
+    throw new ErroHttp(400, 'Escolha o profissional da consulta.');
   }
 
   const consulta = { pacienteId, medicoId, data: corpo.data, hora: corpo.hora };
@@ -1249,13 +1249,13 @@ async function cancelarConsulta({ usuario, params }) {
 // horas, entao qualquer perfil pode consultar.
 async function consultarDisponibilidade({ query }) {
   if (!query.get('medicoId')) {
-    throw new ErroHttp(400, 'Informe o médico.');
+    throw new ErroHttp(400, 'Informe o profissional.');
   }
 
   const medico = await obter('medicos', query.get('medicoId'));
 
   if (!medico) {
-    throw new ErroHttp(404, 'Médico não encontrado.');
+    throw new ErroHttp(404, 'Profissional não encontrado.');
   }
 
   const ignorar = query.get('ignorarConsultaId');
