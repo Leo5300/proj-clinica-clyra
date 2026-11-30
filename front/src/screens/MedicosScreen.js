@@ -30,7 +30,7 @@ import {
   tomDoAvatar,
 } from '../theme';
 import { useUsuario } from '../services/sessao';
-import { especialidadeERegistro } from '../services/profissionais';
+import { identificacaoDoProfissional } from '../services/profissionais';
 import TopoDaEquipe from './home/TopoDaEquipe';
 
 // Profissionais da clinica: aba da recepcao, com topo de tinta, a
@@ -229,7 +229,10 @@ export default function MedicosScreen({ navigation }) {
       renderItem={({ item }) => (
         <ItemDeLista
           titulo={item.nome}
-          subtitulo={especialidadeERegistro(item)}
+          // "Especialidade · Psicóloga(o) · CRP 04/12345", na mesma legenda.
+          subtitulo={[item.especialidade, identificacaoDoProfissional(item)]
+            .filter(Boolean)
+            .join(' · ')}
           esquerda={
             <Avatar nome={item.nome} fotoUri={item.fotoUri} tom={tomDoAvatar(item.area)} />
           }
