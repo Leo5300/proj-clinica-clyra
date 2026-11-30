@@ -16,55 +16,13 @@ import { registrarPaciente, ErroDaApi } from '../services/api';
 import { manterRegistroAtualizado } from '../services/push';
 import { salvarSessao } from '../services/sessao';
 import { brParaIso } from '../services/datas';
+import { mascararCpf, mascararData, cpfValido } from '../services/formatos';
 
 // Autocadastro: so cria conta de PACIENTE. Medico e recepcao recebem o
 // acesso da clinica. As validacoes daqui sao as mesmas do servidor, para a
 // pessoa corrigir antes de enviar -- mas quem decide e o servidor.
 
 const AREA_DE_TOQUE = { top: 11, bottom: 11, left: 11, right: 11 };
-
-const apenasDigitos = (texto) => texto.replace(/\D/g, '');
-
-// 000.000.000-00, montado enquanto a pessoa digita.
-function mascararCpf(texto) {
-  const d = apenasDigitos(texto).slice(0, 11);
-
-  return d
-    .replace(/^(\d{3})(\d)/, '$1.$2')
-    .replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3')
-    .replace(/\.(\d{3})(\d)/, '.$1-$2');
-}
-
-// dd/mm/aaaa, montado enquanto a pessoa digita.
-function mascararData(texto) {
-  const d = apenasDigitos(texto).slice(0, 8);
-
-  return d
-    .replace(/^(\d{2})(\d)/, '$1/$2')
-    .replace(/^(\d{2})\/(\d{2})(\d)/, '$1/$2/$3');
-}
-
-// Digitos verificadores, como no servidor. Todos iguais passam na conta,
-// mas nao sao CPF de ninguem.
-function cpfValido(cpf) {
-  const d = apenasDigitos(cpf);
-
-  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
-
-  const numeros = d.split('').map(Number);
-  const verificador = (quantidade) => {
-    let soma = 0;
-
-    for (let i = 0; i < quantidade; i += 1) {
-      soma += numeros[i] * (quantidade + 1 - i);
-    }
-
-    const resto = soma % 11;
-    return resto < 2 ? 0 : 11 - resto;
-  };
-
-  return verificador(9) === numeros[9] && verificador(10) === numeros[10];
-}
 
 function Campo({ label, erro, children }) {
   const { cores } = useTema();

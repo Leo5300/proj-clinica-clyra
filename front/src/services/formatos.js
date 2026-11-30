@@ -157,9 +157,9 @@ const CONTROLE = /[\u0000-\u001F\u007F]/;
 let TEM_LETRA;
 
 try {
-  TEM_LETRA = new RegExp('\p{L}', 'u');
+  TEM_LETRA = new RegExp('\\p{L}', 'u');
 } catch (erro) {
-  TEM_LETRA = /[A-Za-zÀ-ÖØ-öø-ÿ]/;
+  TEM_LETRA = /[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF]/;
 }
 
 // Senhas que todo mundo tenta primeiro. Lista curta de proposito: so

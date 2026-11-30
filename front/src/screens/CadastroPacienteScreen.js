@@ -25,6 +25,12 @@ import {
 } from '../services/api';
 import { consultarCep } from '../services/viacep';
 import { brParaIso } from '../services/datas';
+import {
+  mascararCep,
+  mascararCpf,
+  mascararData,
+  mascararTelefone,
+} from '../services/formatos';
 
 // Uma tela, tres modos:
 //   recepcao (padrao)          -> cadastro e edicao completos;
@@ -38,14 +44,6 @@ import { brParaIso } from '../services/datas';
 function isoParaBr(iso) {
   const [ano, mes, dia] = String(iso ?? '').split('-');
   return ano && mes && dia ? `${dia}/${mes}/${ano}` : '';
-}
-
-function mascararData(texto) {
-  const d = texto.replace(/\D/g, '').slice(0, 8);
-
-  return d
-    .replace(/^(\d{2})(\d)/, '$1/$2')
-    .replace(/^(\d{2})\/(\d{2})(\d)/, '$1/$2/$3');
 }
 
 function Campo({ label, erro, travado, ...inputProps }) {
@@ -382,8 +380,9 @@ export default function CadastroPacienteScreen({ navigation, route }) {
       <Campo
         label="CPF"
         value={cpf}
-        onChangeText={setCpf}
+        onChangeText={(valor) => setCpf(mascararCpf(valor))}
         keyboardType="numeric"
+        maxLength={14}
         placeholder="000.000.000-00"
         erro={erros.cpf}
         travado={meusDados}
@@ -409,8 +408,10 @@ export default function CadastroPacienteScreen({ navigation, route }) {
       <Campo
         label="Telefone"
         value={telefone}
-        onChangeText={setTelefone}
+        onChangeText={(valor) => setTelefone(mascararTelefone(valor))}
         keyboardType="phone-pad"
+        maxLength={15}
+        placeholder="(00) 00000-0000"
       />
 
       <Campo
@@ -431,7 +432,7 @@ export default function CadastroPacienteScreen({ navigation, route }) {
             style={[styles.input, styles.cepInput]}
             placeholderTextColor={cores.desativado}
             value={cep}
-            onChangeText={setCep}
+            onChangeText={(valor) => setCep(mascararCep(valor))}
             onBlur={buscarEnderecoPorCep}
             keyboardType="numeric"
             maxLength={9}

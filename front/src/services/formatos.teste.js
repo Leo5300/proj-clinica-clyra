@@ -56,6 +56,9 @@ describe('nome', () => {
   test('aceita nome com acento, apostrofo e um nome so', () => {
     assert.equal(f.validarNome('José D’Ávila'), null);
     assert.equal(f.validarNome('Li'), null);
+    // Alfabetos nao latinos: so passam se o \p{L} estiver valendo.
+    assert.equal(f.validarNome('Анна'), null);
+    assert.equal(f.validarNome('李雷'), null);
   });
 
   test('limpa os espacos antes de conferir', () => {
