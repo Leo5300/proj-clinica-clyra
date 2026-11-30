@@ -226,10 +226,12 @@ function validarUf(texto) {
   return UFS.includes(normalizarUf(texto)) ? null : 'Escolha uma UF válida.';
 }
 
-// Segue a orientacao do NIST (SP 800-63B): o que protege e o tamanho,
-// aceitar colar e barrar senhas conhecidas. Nao ha regra de composicao
-// (maiuscula, simbolo). O servidor compara o texto como vem, entao nao ha
-// trim: so se recusa a senha feita apenas de espacos.
+// Segue em parte a orientacao do NIST (SP 800-63B): sem regra de
+// composicao (maiuscula, simbolo), colar permitido e senhas faceis
+// barradas. O minimo de 8 fica abaixo dos 15 que o NIST pede para senha
+// usada como unico fator, e a lista e curta (ver a decisao 007). O
+// servidor compara o texto como vem, entao nao ha trim: so se recusa a
+// senha feita apenas de espacos.
 function validarSenha(texto) {
   if (typeof texto !== 'string' || texto === '') return 'Informe a senha.';
 
