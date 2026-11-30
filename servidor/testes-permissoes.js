@@ -733,7 +733,12 @@ async function testarApi() {
 
   const fixo = await chamar('POST', '/pacientes', {
     token: recepcao,
-    corpo: { nome: 'Teste Telefone Fixo', telefone: '(16) 3333-4444' },
+    corpo: {
+      nome: 'Teste Telefone Fixo',
+      cpf: '168.995.350-09',
+      dataNascimento: '1992-05-20',
+      telefone: '(16) 3333-4444',
+    },
   });
   r = await chamar('POST', `/pacientes/${fixo.dados?.id}/sms`, {
     token: recepcao,

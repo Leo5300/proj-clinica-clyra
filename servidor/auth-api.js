@@ -22,6 +22,7 @@
 const http = require('http');
 const crypto = require('crypto');
 const regras = require('./regras');
+const formatos = require('./formatos');
 const sms = require('./sms');
 
 const PORTA = 3001;
@@ -556,17 +557,78 @@ async function obterPaciente({ usuario, params }) {
   return ok(pacienteParaPerfil(paciente, usuario.perfil));
 }
 
+// Confere e padroniza o cadastro do paciente antes de gravar. A
+// identificacao (nome, CPF e nascimento) so e conferida quando quem grava
+// e a recepcao: quando e o proprio paciente, esses tres campos vem do
+// cadastro e o que ele mandar e ignorado. Contato e endereco sao
+// opcionais, mas, se vierem preenchidos, precisam estar certos.
+function dadosDoPaciente(corpo, { conferirIdentificacao }) {
+  const registro = semId(corpo);
+  const falha = (mensagem) => {
+    throw new ErroHttp(400, mensagem);
+  };
+  const exigirTexto = (valor) => {
+    if (valor !== undefined && valor !== null && typeof valor !== 'string') {
+      falha('Dados do paciente inválidos.');
+    }
+  };
+
+  if (conferirIdentificacao) {
+    [registro.nome, registro.cpf, registro.dataNascimento].forEach(exigirTexto);
+
+    const erro =
+      formatos.validarNome(registro.nome) ??
+      formatos.validarCpf(registro.cpf) ??
+      formatos.validarNascimento(registro.dataNascimento);
+
+    if (erro) falha(erro);
+
+    registro.nome = formatos.limparNome(registro.nome);
+    registro.cpf = regras.formatarCpf(registro.cpf);
+  }
+
+  const opcionais = [
+    ['telefone', formatos.validarTelefone, formatos.normalizarTelefone],
+    ['email', formatos.validarEmail, formatos.normalizarEmail],
+    ['cep', formatos.validarCep, formatos.normalizarCep],
+    ['uf', formatos.validarUf, formatos.normalizarUf],
+  ];
+
+  opcionais.forEach(([campo, validar, normalizar]) => {
+    const valor = registro[campo];
+
+    exigirTexto(valor);
+
+    if (valor === undefined || valor === null || valor === '') {
+      return;
+    }
+
+    const erro = validar(valor);
+
+    if (erro) falha(erro);
+
+    registro[campo] = normalizar(valor);
+  });
+
+  return registro;
+}
+
 async function criarPaciente({ corpo }) {
-  return criado(await inserir('pacientes', semId(corpo)));
+  const registro = dadosDoPaciente(corpo, { conferirIdentificacao: true });
+
+  return criado(await inserir('pacientes', registro));
 }
 
 async function atualizarPaciente({ usuario, params, corpo }) {
   const atual = await pacienteVisivel(usuario, params.id);
-  let registro = semId(corpo);
+  const ehPaciente = usuario.perfil === 'paciente';
+  let registro = dadosDoPaciente(corpo, {
+    conferirIdentificacao: !ehPaciente,
+  });
 
   // Identificacao so muda pela recepcao, que confere documento. O que o
   // paciente mandar nesses campos e ignorado.
-  if (usuario.perfil === 'paciente') {
+  if (ehPaciente) {
     registro = {
       ...registro,
       nome: atual.nome,
