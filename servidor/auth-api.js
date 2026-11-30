@@ -371,12 +371,20 @@ async function registrarPaciente({ corpo }) {
     );
   }
 
+  const erroNome = formatos.validarNome(nome);
+
+  if (erroNome) {
+    throw new ErroHttp(400, erroNome);
+  }
+
   if (!regras.validarCpf(cpf)) {
     throw new ErroHttp(400, 'CPF inválido. Confira os números digitados.');
   }
 
-  if (!email.includes('@')) {
-    throw new ErroHttp(400, 'E-mail inválido.');
+  const erroEmail = formatos.validarEmail(email);
+
+  if (erroEmail) {
+    throw new ErroHttp(400, erroEmail);
   }
 
   const erroSenha = formatos.validarSenha(senha);
@@ -385,8 +393,10 @@ async function registrarPaciente({ corpo }) {
     throw new ErroHttp(400, erroSenha);
   }
 
-  if (!regras.dataDeNascimentoValida(dataNascimento)) {
-    throw new ErroHttp(400, 'Data de nascimento inválida.');
+  const erroNascimento = formatos.validarNascimento(dataNascimento);
+
+  if (erroNascimento) {
+    throw new ErroHttp(400, erroNascimento);
   }
 
   // Resposta igual para "e-mail ja usado" e "CPF ja tem conta": quem
@@ -418,10 +428,10 @@ async function registrarPaciente({ corpo }) {
     pacienteId = existente.id;
   } else {
     const paciente = await inserir('pacientes', {
-      nome: nome.trim(),
+      nome: formatos.limparNome(nome),
       cpf: regras.formatarCpf(cpf),
       dataNascimento,
-      email: email.trim(),
+      email: formatos.normalizarEmail(email),
     });
 
     pacienteId = paciente.id;
