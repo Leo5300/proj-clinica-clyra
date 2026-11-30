@@ -14,7 +14,6 @@ import { useTema, fontes } from '../theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TopoDeTela } from '../components';
 import { Feather } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
 import {
   criarPaciente,
   atualizarPaciente,
@@ -24,6 +23,7 @@ import {
   ErroDaApi,
 } from '../services/api';
 import { consultarCep } from '../services/viacep';
+import { tirarFoto, CameraNegada } from '../services/camera';
 import { brParaIso } from '../services/datas';
 import {
   limparNome,
@@ -196,34 +196,22 @@ export default function CadastroPacienteScreen({ navigation, route }) {
     }
   };
 
-  // Mesma logica do cadastro de medico: pedir a permissao antes de
-  // qualquer coisa. O usuario pode negar, e isso e resposta valida,
-  // nao bug.
+  // A camera fica no service (camera.js). Negar, cancelar ou nao ter
+  // camera sao respostas validas: o cadastro continua sem foto.
   const escolherFoto = async () => {
-    const permissao =
-      await ImagePicker.requestCameraPermissionsAsync();
+    try {
+      const uri = await tirarFoto();
 
-    if (!permissao.granted) {
+      // null: fechou a camera sem fotografar. Nada muda no formulario.
+      if (uri) setFotoUri(uri);
+    } catch (e) {
       Alert.alert(
-        'Câmera não liberada',
-        'Sem permissão de câmera não é possível tirar a foto. Você pode cadastrar o paciente normalmente sem ela.',
+        e instanceof CameraNegada ? 'Câmera não liberada' : 'Câmera indisponível',
+        e instanceof CameraNegada
+          ? 'Sem permissão de câmera não é possível tirar a foto. Você pode cadastrar o paciente normalmente sem ela.'
+          : 'Não foi possível abrir a câmera deste aparelho. Você pode cadastrar o paciente normalmente sem ela.',
       );
-      return;
     }
-
-    const resultado = await ImagePicker.launchCameraAsync({
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.6,
-    });
-
-    // Fechar a camera sem fotografar e normal, nao pode quebrar o
-    // formulario.
-    if (resultado.canceled) {
-      return;
-    }
-
-    setFotoUri(resultado.assets[0].uri);
   };
 
   // Validar aqui poupa a viagem ate o servidor e mostra o erro embaixo do
