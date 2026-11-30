@@ -35,6 +35,7 @@ import {
   normalizarEmail,
   normalizarTelefone,
   normalizarUf,
+  UFS,
   validarCep,
   validarCpf,
   validarEmail,
@@ -513,14 +514,41 @@ export default function CadastroPacienteScreen({ navigation, route }) {
         onChangeText={setCidade}
       />
 
-      <Campo
-        label="UF"
-        value={uf}
-        onChangeText={setUf}
-        maxLength={2}
-        autoCapitalize="characters"
-        erro={erros.uf}
-      />
+      <View style={styles.campo}>
+        <Text style={styles.label}>UF</Text>
+
+        <View style={styles.ufLista}>
+          {UFS.map((sigla) => {
+            const selecionada = uf === sigla;
+
+            return (
+              <TouchableOpacity
+                key={sigla}
+                style={[
+                  styles.ufOpcao,
+                  selecionada && styles.ufOpcaoSelecionada,
+                ]}
+                // Tocar de novo desmarca: a UF e opcional.
+                onPress={() => setUf(selecionada ? '' : sigla)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: selecionada }}
+                accessibilityLabel={`UF ${sigla}`}
+              >
+                <Text
+                  style={[
+                    styles.ufTexto,
+                    selecionada && styles.ufTextoSelecionado,
+                  ]}
+                >
+                  {sigla}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {erros.uf && <Text style={styles.erroCampo}>{erros.uf}</Text>}
+      </View>
 
       <TouchableOpacity
         style={[
@@ -641,6 +669,24 @@ const criarEstilos = (cores) =>
       color: cores.apoio,
     },
     erroCampo: { fontFamily: fontes.texto, fontSize: 12, color: cores.alerta, marginTop: 6 },
+    ufLista: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    ufOpcao: {
+      minWidth: 48,
+      minHeight: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: cores.superficie,
+      borderWidth: 1,
+      borderColor: cores.linha,
+      borderRadius: 12,
+      paddingHorizontal: 10,
+    },
+    ufOpcaoSelecionada: {
+      backgroundColor: cores.lavandaSuave,
+      borderColor: cores.acao,
+    },
+    ufTexto: { fontFamily: fontes.texto, fontSize: 14, color: cores.tinta },
+    ufTextoSelecionado: { color: cores.link, fontFamily: fontes.textoForte },
     notaTravada: {
       fontFamily: fontes.texto,
       fontSize: 12,
