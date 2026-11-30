@@ -26,10 +26,22 @@ import {
 import { consultarCep } from '../services/viacep';
 import { brParaIso } from '../services/datas';
 import {
+  limparNome,
   mascararCep,
   mascararCpf,
   mascararData,
   mascararTelefone,
+  normalizarCep,
+  normalizarEmail,
+  normalizarTelefone,
+  normalizarUf,
+  validarCep,
+  validarCpf,
+  validarEmail,
+  validarNascimento,
+  validarNome,
+  validarTelefone,
+  validarUf,
 } from '../services/formatos';
 
 // Uma tela, tres modos:
@@ -213,18 +225,37 @@ export default function CadastroPacienteScreen({ navigation, route }) {
     setFotoUri(resultado.assets[0].uri);
   };
 
-  // O servidor aceita dados incompletos da recepção, então o aplicativo
-  // protege o cadastro. Erro aparece embaixo do campo.
+  // Validar aqui poupa a viagem ate o servidor e mostra o erro embaixo do
+  // campo. Contato e endereco sao opcionais, mas, se vierem preenchidos,
+  // precisam estar certos.
   const validar = () => {
     const novos = {};
 
     if (!meusDados) {
-      if (!nome.trim()) novos.nome = 'Informe o nome.';
-      if (!cpf.trim()) novos.cpf = 'Informe o CPF.';
-      if (!brParaIso(dataNascimento)) {
-        novos.dataNascimento = 'Informe uma data válida, no formato dd/mm/aaaa.';
-      }
+      const erroNome = validarNome(nome);
+      if (erroNome) novos.nome = erroNome;
+
+      const erroCpf = validarCpf(cpf);
+      if (erroCpf) novos.cpf = erroCpf;
+
+      const nascimentoIso = brParaIso(dataNascimento);
+      const erroNascimento = nascimentoIso
+        ? validarNascimento(nascimentoIso)
+        : 'Informe uma data válida, no formato dd/mm/aaaa.';
+      if (erroNascimento) novos.dataNascimento = erroNascimento;
     }
+
+    const opcionais = [
+      ['telefone', telefone, validarTelefone],
+      ['email', email, validarEmail],
+      ['cep', cep, validarCep],
+      ['uf', uf, validarUf],
+    ];
+
+    opcionais.forEach(([campo, valor, validador]) => {
+      const erroDoCampo = valor.trim() ? validador(valor) : null;
+      if (erroDoCampo) novos[campo] = erroDoCampo;
+    });
 
     setErros(novos);
     return Object.keys(novos).length === 0;
@@ -234,16 +265,17 @@ export default function CadastroPacienteScreen({ navigation, route }) {
     if (!validar()) return;
 
     const dados = {
-      nome: nome.trim(),
-      cpf: cpf.trim(),
+      nome: limparNome(nome),
+      // Sempre com a mascara, mesmo que o cadastro antigo nao tivesse.
+      cpf: mascararCpf(cpf),
       dataNascimento: brParaIso(dataNascimento) ?? paciente?.dataNascimento,
-      telefone: telefone.trim(),
-      email: email.trim(),
-      cep: cep.trim(),
+      telefone: telefone.trim() ? normalizarTelefone(telefone) : '',
+      email: normalizarEmail(email),
+      cep: cep.trim() ? normalizarCep(cep) : '',
       logradouro: logradouro.trim(),
       bairro: bairro.trim(),
       cidade: cidade.trim(),
-      uf: uf.trim(),
+      uf: normalizarUf(uf),
       // Mesma divida tecnica consciente do medico: e a URI local do
       // cache do aparelho, nao a imagem em si. Subir a imagem de
       // verdade exige POST com upload de arquivo, fora do escopo desta
@@ -412,6 +444,7 @@ export default function CadastroPacienteScreen({ navigation, route }) {
         keyboardType="phone-pad"
         maxLength={15}
         placeholder="(00) 00000-0000"
+        erro={erros.telefone}
       />
 
       <Campo
@@ -420,6 +453,7 @@ export default function CadastroPacienteScreen({ navigation, route }) {
         onChangeText={setEmail}
         keyboardType="email-address"
         autoCapitalize="none"
+        erro={erros.email}
       />
 
       <Text style={styles.secao}>Endereço</Text>
@@ -447,6 +481,8 @@ export default function CadastroPacienteScreen({ navigation, route }) {
           )}
         </View>
       </View>
+
+      {erros.cep && <Text style={styles.erroCampo}>{erros.cep}</Text>}
 
       {avisoCep && (
         <View style={styles.aviso}>
@@ -483,6 +519,7 @@ export default function CadastroPacienteScreen({ navigation, route }) {
         onChangeText={setUf}
         maxLength={2}
         autoCapitalize="characters"
+        erro={erros.uf}
       />
 
       <TouchableOpacity
