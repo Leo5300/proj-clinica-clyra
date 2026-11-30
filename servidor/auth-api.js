@@ -1041,6 +1041,12 @@ async function dadosDoHorario(usuario, corpo) {
     registro.medicoId = usuario.vinculoId;
   }
 
+  // "8:00" e "08:00" sao o mesmo horario: grava sempre com dois digitos.
+  // O que nao der para normalizar segue como veio, e a regra abaixo recusa.
+  ['horaInicio', 'horaFim'].forEach((campo) => {
+    registro[campo] = formatos.normalizarHora(registro[campo]) ?? registro[campo];
+  });
+
   const erro = regras.validarHorarioDeAtendimento(registro);
 
   if (erro) {
