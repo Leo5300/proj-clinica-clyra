@@ -22,6 +22,11 @@ import {
   ErroDaApi,
 } from '../services/api';
 import { useUsuario } from '../services/sessao';
+import {
+  mascararHora,
+  normalizarHora,
+  validarFaixaDeHorario,
+} from '../services/formatos';
 
 const diasSemana = [
   'Segunda-feira',
@@ -101,11 +106,11 @@ export default function CadastroHorarioScreen({ navigation, route }) {
       return false;
     }
 
-    if (horaInicio >= horaFim) {
-      Alert.alert(
-        'Horário inválido',
-        'O horário inicial deve ser menor que o horário final.',
-      );
+    // Em minutos, nao em texto: como texto, "9:00" seria maior que "12:00".
+    const erroDaFaixa = validarFaixaDeHorario(horaInicio, horaFim);
+
+    if (erroDaFaixa) {
+      Alert.alert('Horário inválido', erroDaFaixa);
       return false;
     }
 
@@ -116,12 +121,16 @@ export default function CadastroHorarioScreen({ navigation, route }) {
 const salvar = async () => {
   if (!validarHorario()) return;
 
+  // "8:00" vai como "08:00", que e o formato que a API guarda.
+  const inicio = normalizarHora(horaInicio);
+  const fim = normalizarHora(horaFim);
+
   // Id como texto: medicos cadastrados pela API tem id que nao e numero.
   const dados = {
     medicoId: ehMedico ? usuario.vinculoId : medicoId,
     diaSemana,
-    horaInicio,
-    horaFim,
+    horaInicio: inicio,
+    horaFim: fim,
   };
 
   // O servidor confere sobreposicao e faixa valida; a tela so mostra o
@@ -138,7 +147,7 @@ const salvar = async () => {
 
     Alert.alert(
       horario ? 'Horário atualizado' : 'Horário cadastrado',
-      `${diaSemana}, das ${horaInicio} às ${horaFim}.`,
+      `${diaSemana}, das ${inicio} às ${fim}.`,
       [{ text: 'OK', onPress: () => navigation.goBack() }],
     );
   } catch (e) {
@@ -284,10 +293,10 @@ const salvar = async () => {
         <TextInput
           style={styles.input}
           value={horaInicio}
-          onChangeText={setHoraInicio}
+          onChangeText={(valor) => setHoraInicio(mascararHora(valor))}
           placeholder="Ex.: 08:00"
           placeholderTextColor={cores.desativado}
-          keyboardType="numbers-and-punctuation"
+          keyboardType="number-pad"
           maxLength={5}
         />
 
@@ -296,10 +305,10 @@ const salvar = async () => {
         <TextInput
           style={styles.input}
           value={horaFim}
-          onChangeText={setHoraFim}
+          onChangeText={(valor) => setHoraFim(mascararHora(valor))}
           placeholder="Ex.: 12:00"
           placeholderTextColor={cores.desativado}
-          keyboardType="numbers-and-punctuation"
+          keyboardType="number-pad"
           maxLength={5}
         />
 
