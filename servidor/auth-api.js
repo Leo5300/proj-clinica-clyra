@@ -613,8 +613,25 @@ function dadosDoPaciente(corpo, { conferirIdentificacao }) {
   return registro;
 }
 
+// Um CPF pertence a um unico paciente. No PUT, o proprio registro nao
+// conta como repetido.
+async function recusarCpfRepetido(cpf, idDoProprio) {
+  const pacientes = await listar('pacientes');
+  const repetido = pacientes.find(
+    (p) =>
+      regras.mesmoCpf(p.cpf, cpf) &&
+      (idDoProprio === undefined || !mesmoId(p.id, idDoProprio)),
+  );
+
+  if (repetido) {
+    throw new ErroHttp(409, 'Já existe um paciente com este CPF.');
+  }
+}
+
 async function criarPaciente({ corpo }) {
   const registro = dadosDoPaciente(corpo, { conferirIdentificacao: true });
+
+  await recusarCpfRepetido(registro.cpf);
 
   return criado(await inserir('pacientes', registro));
 }
@@ -625,6 +642,10 @@ async function atualizarPaciente({ usuario, params, corpo }) {
   let registro = dadosDoPaciente(corpo, {
     conferirIdentificacao: !ehPaciente,
   });
+
+  if (!ehPaciente) {
+    await recusarCpfRepetido(registro.cpf, atual.id);
+  }
 
   // Identificacao so muda pela recepcao, que confere documento. O que o
   // paciente mandar nesses campos e ignorado.
