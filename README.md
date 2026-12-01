@@ -942,6 +942,13 @@ Os mocks rodam em **HTTP** porque o tráfego fica na rede de desenvolvimento. Na
 real, a comunicação deve ocorrer por **HTTPS**: as URLs passam a usar `https://`, com
 certificado válido, domínio e renovação do certificado no servidor.
 
+**Tempo limite nas requisições (Aula 14).** Servidor parado ou rede lenta deixava o app
+esperando para sempre: o `fetch` não tem prazo próprio. Toda chamada da clínica, inclusive o
+login, passa por `buscarComLimite` em `src/services/api.js`, que cancela a requisição após 10
+segundos e lança `TempoEsgotado`. As telas tratam isso como falha de conexão, com mensagem e
+botão de tentar de novo, em vez de carregar sem fim. Foi o bug #1 do
+[relatório de bugs](docs/qualidade/relatorio-de-bugs-aula-14.md) e tem teste de regressão.
+
 **Serviços de terceiros em arquivo separado (Aula 5).** `src/services/httpExterno.js`
 concentra as chamadas a serviços que não são nossos (ViaCEP), com timeout e
 `User-Agent`. Ele é separado do `api.js` para o token da clínica nunca ser enviado a um
