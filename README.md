@@ -905,6 +905,7 @@ decisão em vez de apagá-la.
 | 11 | Sincronização em segundo plano (`sincronizacao.js`, `useSincronizacao.js`, `tarefaBackground.js`, histórico) | Jean Vinicius Rodrigues de Oliveira |
 | 12 | Mapa da clínica (`MapaDaClinica.js`, tela Como chegar, `app.config.js`) | Jean Vinicius Rodrigues de Oliveira |
 | 13 | SMS ao paciente (`sms.js` no app e no servidor, tela Enviar SMS, gateways simulado e Twilio) e matriz de consolidação | Felipe Augusto da Silva |
+| 14 | Testes e qualidade (suíte Jest, correção do tempo limite da API, plano de testes e relatório de bugs) | Gabriel Vinicius Martins |
 
 ## Decisões técnicas
 
