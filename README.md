@@ -182,6 +182,9 @@ Ensino. Marcado conforme cada item é implementado pela squad.
   e `expo-sms` (SMS pelo celular de quem atende)
 - `fetch` nativo para consumo da API (sem axios — decisão registrada em
   "Decisões técnicas")
+- [Jest](https://jestjs.io/), `jest-expo` e
+  [React Native Testing Library](https://callstack.github.io/react-native-testing-library/)
+  (testes das telas e das regras; dependências de desenvolvimento)
 - API mock em Node puro (`servidor/auth-api.js`) com os dados no `db_clinica.json`,
   servidos pelo `json-server`
 - Gateway de SMS em Node puro: simulado (`servidor/gateway-sms.js`) e real, pelo
@@ -189,7 +192,8 @@ Ensino. Marcado conforme cada item é implementado pela squad.
 
 ## Pré-requisitos
 
-- [Node.js](https://nodejs.org/) 18 ou mais novo
+- [Node.js](https://nodejs.org/) 20.6 ou mais novo (o `npm run gateway:twilio` usa `--env-file`,
+  que não existe em versões anteriores)
 - npm
 - [Expo Go](https://expo.dev/go) no celular físico, **ou** emulador Android/iOS
 - Git
