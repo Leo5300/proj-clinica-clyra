@@ -755,6 +755,12 @@ mesma consulta é desperdício de dinheiro e de paciência.
   paciente ("SIM para confirmar" exigiria receber SMS). Os modelos não pedem resposta.
 - Pelo celular, o SMS sai do número de quem atende: se o paciente responder, a resposta
   chega nesse celular.
+- **Telefone fixo:** o cadastro aceita fixo (DDD e 8 dígitos), mas o SMS só aceita celular. Para
+  um paciente com fixo, o envio é recusado com `400`, sem aviso no cadastro. É o bug #2 do
+  [relatório de bugs](docs/qualidade/relatorio-de-bugs-aula-14.md), ainda aberto.
+
+A decisão dos dois caminhos está em
+[`docs/decisoes/006-sms-dois-caminhos.md`](docs/decisoes/006-sms-dois-caminhos.md).
 
 #### Envio real pelo Twilio
 
