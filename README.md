@@ -971,9 +971,37 @@ GPS, Bluetooth ou notificações: elas ficam em `localizacao.js`, `bluetooth.js`
 
 ## Testes
 
-Teste automático das permissões da API (92 casos: login, perfis, dados de cada um,
-regras de agendamento, autocadastro, especialidade do médico e SMS). Com o json-server e a
-API no ar, e o gateway de SMS também (sem ele, o caso de envio confere o `503` e são 89 casos):
+São quatro conjuntos, cada um com a sua finalidade. O plano, o que ficou de fora e os bugs que a
+suíte encontrou estão em [`docs/qualidade/`](docs/qualidade/).
+
+| Conjunto | O que cobre | Precisa de servidor? | Como rodar |
+|---|---|---|---|
+| Suíte do app (Jest) | Fluxos críticos das telas, a jornada completa do app (`App.test.js`), regras de negócio e o que o app faz quando câmera, GPS, Bluetooth, biometria e lembretes falham. 75 testes em 16 arquivos | Não: usa uma API falsa em memória | `cd front && npm test` |
+| Regras do servidor | Regras puras de `servidor/regras.js` e a igualdade entre as duas cópias de `formatos.js`. 5 testes | Não | `node --test servidor/regras.teste.js` |
+| Formatos do app | Máscaras e validações de `formatos.js`. 37 testes | Não | `cd front && node --test src/services/formatos.teste.js` |
+| Permissões e validações da API | Login, perfis, dados de cada um, agendamento, autocadastro e SMS (92 casos); validações de cadastro (29 casos) | Sim | veja abaixo |
+
+### Suíte do app
+
+```bash
+cd front
+npm test                 # todos os testes, uma vez
+npm run test:watch       # roda de novo a cada arquivo salvo
+npm run test:coverage    # relatório em front/coverage/ (não é commitado)
+npx jest --randomize     # ordem aleatória: nenhum teste depende de outro
+```
+
+Regras da suíte: o nome do teste diz o comportamento; nenhum teste espera tempo fixo; os testes
+procuram elementos por `testID`, nunca por texto; o caminho de erro vem antes do caminho feliz; e
+cada bug corrigido ganha um teste de regressão. Câmera, GPS, Bluetooth, biometria e lembretes são
+trocados por falsos, então a suíte **não prova** que o hardware funciona: isso continua dependendo
+do teste manual no aparelho. O mapa (`react-native-maps`) é módulo nativo e vira um componente
+vazio no Jest.
+
+### Permissões e validações da API
+
+Com o json-server e a API no ar, e o gateway de SMS também (sem ele, o caso de envio confere o
+`503` e são 89 casos):
 
 ```bash
 node servidor/testes-permissoes.js
@@ -982,7 +1010,9 @@ node servidor/testes-permissoes.js
 O teste grava dados no `db_clinica.json`: depois, pare os servidores e rode
 `git restore db_clinica.json`.
 
-<!-- Testes end-to-end do app: preencher na Aula 14 -->
+`servidor/testes-validacoes.js` também cria dados (pacientes, profissionais e horários). Rode-o
+**só contra uma cópia do banco**, nunca contra o `db_clinica.json`; o cabeçalho do arquivo traz o
+passo a passo.
 
 ## Build de produção e publicação
 
