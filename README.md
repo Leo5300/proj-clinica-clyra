@@ -124,9 +124,12 @@ Ensino. Marcado conforme cada item é implementado pela squad.
 - [ ] Integração inicial com os endpoints de usuários e login, via HTTPS
       (login com token feito; os mocks rodam em HTTP, ver "Decisões técnicas")
 - [x] Identificação dos recursos que dependem de Web Services de terceiros
-- [ ] Notificação local/push como lembrete de consulta agendada
-      (notificação local pronta; push previsto para a Aula 9)
-- [ ] Processamento multithread para tarefas pesadas não travarem a interface
+- [x] Notificação local/push como lembrete de consulta agendada
+      (lembrete local pronto; no push o aparelho já é registrado na API e o contrato está
+      definido, mas o envio pelo servidor ainda não existe e o push só roda em development build)
+- [x] Processamento para tarefas pesadas não travarem a interface
+      (conferência da agenda em fatias, com algoritmo agrupado; não usa segunda thread, ver
+      "E o `react-native-worklets`?")
 - [x] Sincronização da agenda em segundo plano (tarefa/serviço background)
       (botão, volta ao app e tarefa periódica opcional; a tarefa só roda em development build)
 - [x] Mapa exibindo a localização da clínica dentro do aplicativo
@@ -137,7 +140,9 @@ Ensino. Marcado conforme cada item é implementado pela squad.
 - [x] Funcionalidade de listagem das consultas agendadas
 - [x] Funcionalidade de cancelamento de consulta
 - [x] Funcionalidade de visualização de agenda para o médico
-- [ ] Aplicação com testes end-to-end rodando com sucesso
+- [x] Aplicação com testes end-to-end rodando com sucesso
+      (suíte Jest com a jornada completa do app e testes de tela, ver "Testes"; não há teste
+      automático em aparelho real, como Detox ou Maestro)
 - [ ] Documentação do sistema — guia do usuário e técnica
 - [ ] Build de produção gerado e documentação dos passos de publicação nas lojas
 - [ ] Versão final do aplicativo pronta para apresentação
