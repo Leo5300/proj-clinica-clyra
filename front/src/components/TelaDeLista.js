@@ -18,7 +18,11 @@ import { useTema, espaco, margemTela, toque } from '../theme';
 
 function Carregando() {
   return (
-    <View style={{ gap: espaco.sm }} accessibilityState={{ busy: true }}>
+    <View
+      style={{ gap: espaco.sm }}
+      accessibilityState={{ busy: true }}
+      testID="indicador-carregando"
+    >
       {[0, 1, 2, 3].map((i) => (
         <View key={i} style={{ gap: 6, paddingVertical: espaco.xs }}>
           <Esqueleto largura="60%" altura={16} raio={5} />

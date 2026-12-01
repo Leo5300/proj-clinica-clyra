@@ -27,6 +27,7 @@ export default function EstadoErro({
   return (
     <View
       accessibilityRole="alert"
+      testID="estado-erro"
       style={[
         {
           backgroundColor: cores.superficie,
@@ -60,6 +61,7 @@ export default function EstadoErro({
         <Botao
           titulo={tentando ? 'Tentando…' : 'Tentar de novo'}
           carregando={tentando}
+          testID="botao-tentar-de-novo"
           onPress={tentar}
         />
       ) : null}

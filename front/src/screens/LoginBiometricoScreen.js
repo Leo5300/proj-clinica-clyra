@@ -155,7 +155,7 @@ export default function LoginBiometricoScreen({ navigation }) {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} testID="tela-login-biometrico">
       <View style={styles.container}>
         <Image
           source={require('../../assets/imgs/logo-CLYRA.jpeg')}
@@ -164,7 +164,7 @@ export default function LoginBiometricoScreen({ navigation }) {
         />
 
         {equipeSemBiometria ? (
-          <Text style={styles.subtitle}>
+          <Text style={styles.subtitle} testID="aviso-equipe-sem-biometria">
             Este aparelho não tem biometria cadastrada. Por segurança, a
             equipe da clínica entra com e-mail e senha.
           </Text>
@@ -188,6 +188,7 @@ export default function LoginBiometricoScreen({ navigation }) {
             ]}
             onPress={autenticar}
             disabled={autenticando}
+            testID="botao-biometria"
           >
             <MaterialCommunityIcons
               name="fingerprint"
@@ -204,7 +205,7 @@ export default function LoginBiometricoScreen({ navigation }) {
         )}
 
         {aviso ? (
-          <Text style={styles.aviso}>
+          <Text style={styles.aviso} testID="mensagem-aviso">
             {aviso}
           </Text>
         ) : null}
@@ -212,6 +213,7 @@ export default function LoginBiometricoScreen({ navigation }) {
         <TouchableOpacity
           onPress={entrarComSenha}
           style={styles.senhaBtn}
+          testID="botao-senha"
         >
           <Text style={styles.senhaText}>
             Entrar com e-mail e senha

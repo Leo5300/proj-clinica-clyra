@@ -395,11 +395,13 @@ export default function DetalheConsultaScreen({ navigation, route }) {
         ) : null}
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Botao
+            testID="botao-remarcar"
             titulo="Remarcar"
             style={{ flex: 1 }}
             onPress={() => navigation.navigate('Agendar', { consulta })}
           />
           <Botao
+            testID="botao-cancelar"
             titulo="Cancelar"
             variante="contornoAlerta"
             style={{ flex: 1 }}
@@ -460,14 +462,16 @@ export default function DetalheConsultaScreen({ navigation, route }) {
     if (cancelada) {
       return (
         <View style={{ paddingTop: topo + espaco.xl, paddingHorizontal: margemTela + 2, gap: espaco.lg }}>
-          <SeloSucesso
-            titulo="Consulta cancelada"
-            texto={
-              perfil === 'recepcao'
-                ? 'O horário voltou para a agenda da clínica. O paciente só fica sabendo quando abrir o app: avise por SMS.'
-                : 'O horário voltou para a agenda da clínica e o lembrete deste aparelho foi cancelado.'
-            }
-          />
+          <View testID="consulta-cancelada">
+            <SeloSucesso
+              titulo="Consulta cancelada"
+              texto={
+                perfil === 'recepcao'
+                  ? 'O horário voltou para a agenda da clínica. O paciente só fica sabendo quando abrir o app: avise por SMS.'
+                  : 'O horário voltou para a agenda da clínica e o lembrete deste aparelho foi cancelado.'
+              }
+            />
+          </View>
           {perfil === 'recepcao' && consulta ? (
             <Botao
               titulo="Avisar o paciente por SMS"
@@ -660,15 +664,16 @@ export default function DetalheConsultaScreen({ navigation, route }) {
             : null
         }
         acaoPrincipal={{
+          testID: 'botao-confirmar-cancelamento',
           titulo: 'Cancelar consulta',
           variante: 'alerta',
           carregando: cancelando,
           onPress: cancelarConsulta,
         }}
-        acaoSecundaria={{ titulo: 'Manter consulta', onPress: () => setConfirmando(false) }}
+        acaoSecundaria={{ testID: 'botao-manter-consulta', titulo: 'Manter consulta', onPress: () => setConfirmando(false) }}
       >
         {erroCancelar ? (
-          <Texto variante="legenda" cor="alerta" selectable>
+          <Texto testID="erro-cancelar" variante="legenda" cor="alerta" selectable>
             {erroCancelar}
           </Texto>
         ) : null}

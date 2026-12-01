@@ -110,7 +110,7 @@ export default function LoginScreen({ navigation }) {
   };
 
   return (
-    <Tela bordas={['top', 'bottom']}>
+    <Tela bordas={['top', 'bottom']} testID="tela-login">
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -134,6 +134,7 @@ export default function LoginScreen({ navigation }) {
           {error && (
             <View
               accessibilityRole="alert"
+              testID="mensagem-erro"
               style={{
                 backgroundColor: cores.alertaSuave,
                 borderColor: cores.alertaBorda,
@@ -154,6 +155,7 @@ export default function LoginScreen({ navigation }) {
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
+            testID="campo-email"
             value={email}
             onChangeText={setEmail}
           />
@@ -166,12 +168,14 @@ export default function LoginScreen({ navigation }) {
             secureTextEntry
             autoCapitalize="none"
             autoComplete="current-password"
+            testID="campo-senha"
             value={senha}
             onChangeText={setSenha}
           />
 
           <Botao
             titulo="Entrar"
+            testID="botao-entrar"
             onPress={() => entrar()}
             carregando={entrando}
             style={{ marginTop: espaco.xs }}

@@ -151,6 +151,7 @@ export default function BarraAbas({ navigation, atual }) {
         <Pressionavel
           escala={escalaDoVidro}
           onPress={() => navigation.navigate(mais.rota)}
+          testID="botao-mais"
           accessibilityRole="button"
           accessibilityLabel={mais.rotulo}
         >

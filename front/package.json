@@ -9,7 +9,10 @@
     "web": "expo start --web",
     "mock-api": "json-server --watch ../db_clinica.json --port 3000 --host 127.0.0.1",
     "gateway": "node ../servidor/gateway-sms.js",
-    "gateway:twilio": "node --env-file=../servidor/.env ../servidor/gateway-sms-twilio.js"
+    "gateway:twilio": "node --env-file=../servidor/.env ../servidor/gateway-sms-twilio.js",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage"
   },
   "dependencies": {
     "@expo-google-fonts/bricolage-grotesque": "^0.4.1",
@@ -49,5 +52,10 @@
     "react-native-web": "^0.21.4",
     "react-native-worklets": "0.13.0"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "@testing-library/react-native": "^14.1.0",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.16"
+  }
 }

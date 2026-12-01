@@ -64,6 +64,32 @@ async function lerCorpoDoErro(resposta) {
   }
 }
 
+// Sem limite, uma API que nao responde deixa a tela em "carregando" para
+// sempre. Passou de 10 s, a requisicao e cancelada e a tela mostra o erro
+// de rede de sempre, com o botao de tentar de novo.
+const LIMITE_DA_REQUISICAO_MS = 10000;
+
+class TempoEsgotado extends Error {
+  constructor(caminho) {
+    super(`Sem resposta em ${LIMITE_DA_REQUISICAO_MS / 1000} s: ${caminho}`);
+    this.name = 'TempoEsgotado';
+  }
+}
+
+async function buscarComLimite(url, opcoes) {
+  const controle = new AbortController();
+  const relogio = setTimeout(() => controle.abort(), LIMITE_DA_REQUISICAO_MS);
+
+  try {
+    return await fetch(url, { ...opcoes, signal: controle.signal });
+  } catch (e) {
+    if (controle.signal.aborted) throw new TempoEsgotado(url);
+    throw e;
+  } finally {
+    clearTimeout(relogio);
+  }
+}
+
 async function requisicao(caminho, opcoes = {}) {
   const {
     corpo,
@@ -85,7 +111,7 @@ async function requisicao(caminho, opcoes = {}) {
     headers['Content-Type'] = 'application/json';
   }
 
-  const resposta = await fetch(`${API_URL}${caminho}`, {
+  const resposta = await buscarComLimite(`${API_URL}${caminho}`, {
     method: metodo,
     headers,
     body:
@@ -172,7 +198,7 @@ function parametros(valores) {
 
 async function autenticar(email, senha) {
   // O login nao usa requisicao(), porque ainda nao existe token.
-  const resposta = await fetch(`${API_URL}/login`, {
+  const resposta = await buscarComLimite(`${API_URL}/login`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -355,6 +381,7 @@ export {
 
   // erros
   SessaoExpirada,
+  TempoEsgotado,
   ErroDaApi,
   SemPermissao,
 

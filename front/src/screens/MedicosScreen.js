@@ -237,6 +237,7 @@ export default function MedicosScreen({ navigation }) {
             <Avatar nome={item.nome} fotoUri={item.fotoUri} tom={tomDoAvatar(item.area)} />
           }
           accessibilityLabel={`Editar ${item.nome}`}
+          testID={`medico-${item.id}`}
           onPress={() => navigation.navigate('CadastroMedico', { medico: item })}
           direita={
             <BotaoExcluir

@@ -181,12 +181,13 @@ function Rotulo({ children, direita }) {
   );
 }
 
-function CartaoProfissional({ medico, proximo, tomDoAvatar, onPress }) {
+function CartaoProfissional({ medico, proximo, tomDoAvatar, onPress, testID }) {
   const { cores } = useTema();
 
   return (
     <Pressionavel
       onPress={onPress}
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={`Escolher ${medico.nome}`}
       style={{
@@ -655,6 +656,7 @@ export default function AgendarConsultaScreen({ navigation, route }) {
                   proximo={proximos[String(m.id)]}
                   tomDoAvatar={ehRecepcao ? 'lavanda' : 'verde'}
                   onPress={() => escolherMedico(String(m.id))}
+                  testID={`medico-${m.id}`}
                 />
               ))
             )}
@@ -722,6 +724,7 @@ export default function AgendarConsultaScreen({ navigation, route }) {
                   rotulo={h}
                   selecionado={h === hora}
                   onPress={() => setHora(h)}
+                  testID={`hora-${h}`}
                   style={{ flex: 1 }}
                 />
               ))}
@@ -751,6 +754,7 @@ export default function AgendarConsultaScreen({ navigation, route }) {
                 rotulo={String(datas[i].getDate())}
                 selecionado={d.data === data}
                 onPress={() => escolherDia(d.data)}
+                testID={`dia-${d.data}`}
                 accessibilityLabel={formatarDiaEMes(datas[i])}
                 style={{ minWidth: 56 }}
               />
@@ -760,6 +764,7 @@ export default function AgendarConsultaScreen({ navigation, route }) {
 
         {conflito ? (
           <View
+            testID="aviso-conflito"
             accessibilityRole="alert"
             style={{
               flexDirection: 'row',
@@ -850,9 +855,12 @@ export default function AgendarConsultaScreen({ navigation, route }) {
             />
           </Animated.View>
         </Animated.View>
-        <SeloSucesso titulo={sucesso.titulo} texto={sucesso.texto} />
+        <View testID="agendamento-sucesso">
+          <SeloSucesso titulo={sucesso.titulo} texto={sucesso.texto} />
+        </View>
         <View style={{ gap: espaco.sm }}>
           <Botao
+            testID="botao-ver-detalhes"
             titulo="Ver detalhes"
             onPress={() =>
               navigation.replace('DetalheConsulta', { consultaId: sucesso.consultaId })
@@ -876,7 +884,12 @@ export default function AgendarConsultaScreen({ navigation, route }) {
           {consulta ? (
             <Botao titulo="Voltar" variante="contorno" onPress={() => navigation.goBack()} />
           ) : (
-            <Botao titulo="Agendar outra" variante="contorno" onPress={agendarOutra} />
+            <Botao
+              testID="botao-agendar-outra"
+              titulo="Agendar outra"
+              variante="contorno"
+              onPress={agendarOutra}
+            />
           )}
         </View>
       </>
@@ -969,7 +982,7 @@ export default function AgendarConsultaScreen({ navigation, route }) {
   const comBarra = passo === 2 && !carregando && !erroCarga && !sucesso;
 
   return (
-    <View style={{ flex: 1, backgroundColor: cores.papel }}>
+    <View testID="tela-agendar" style={{ flex: 1, backgroundColor: cores.papel }}>
       <BarraDoTopo clara={rolou ? escuro : planoDoTopo.escuro} />
       <ComVidro
         conteudo={
@@ -1026,6 +1039,7 @@ export default function AgendarConsultaScreen({ navigation, route }) {
               </View>
             </Vidro>
             <Botao
+              testID="botao-confirmar"
               titulo={
                 !hora
                   ? 'Escolha o horário'

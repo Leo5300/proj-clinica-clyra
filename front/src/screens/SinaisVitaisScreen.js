@@ -92,7 +92,7 @@ function BpmAoVivo({ valor, leituras, apagado }) {
 
   return (
     <View style={{ alignItems: 'center' }} accessibilityLiveRegion="polite">
-      <Animated.View style={estilo}>
+      <Animated.View style={estilo} testID="bpm-ao-vivo">
         <Texto
           variante="dataGrande"
           cor={apagado ? 'desativado' : 'tinta'}
@@ -418,7 +418,12 @@ export default function SinaisVitaisScreen({ navigation, route }) {
           />
 
           {sinalPerdido ? (
-            <Texto variante="legenda" cor="atencao" style={{ textAlign: 'center' }}>
+            <Texto
+              variante="legenda"
+              cor="atencao"
+              style={{ textAlign: 'center' }}
+              testID="aviso-sinal-perdido"
+            >
               Sem leitura há {segundosSemLeitura} s. A conexão pode ter caído —
               aproxime o aparelho ou desconecte e procure de novo.
             </Texto>
@@ -432,6 +437,7 @@ export default function SinaisVitaisScreen({ navigation, route }) {
 
           <Botao
             titulo="Importar a média para o prontuário"
+            testID="botao-importar"
             desativado={leituras.length === 0}
             carregando={importando}
             onPress={importarLeituras}
@@ -439,6 +445,7 @@ export default function SinaisVitaisScreen({ navigation, route }) {
           />
           <Botao
             titulo="Desconectar"
+            testID="botao-desconectar"
             variante="contorno"
             desativado={importando}
             onPress={desconectar}
@@ -476,14 +483,21 @@ export default function SinaisVitaisScreen({ navigation, route }) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.sm }}>
             <ActivityIndicator color={cores.acao} />
             <View>
-              <Texto variante="rotuloForte">Procurando aparelhos…</Texto>
+              <Texto variante="rotuloForte" testID="indicador-procurando">
+                Procurando aparelhos…
+              </Texto>
               <Texto variante="legenda" cor="apoio">
                 Leva alguns segundos.
               </Texto>
             </View>
           </View>
         ) : (
-          <Botao titulo="Procurar monitor" icone="search" onPress={procurar} />
+          <Botao
+            titulo="Procurar monitor"
+            icone="search"
+            onPress={procurar}
+            testID="botao-procurar"
+          />
         )}
 
         {aparelhos.length > 0 ? (
@@ -502,6 +516,7 @@ export default function SinaisVitaisScreen({ navigation, route }) {
                 seta
                 divisor={indice < aparelhos.length - 1}
                 accessibilityLabel={`Conectar ao ${aparelho.nome}`}
+                testID={`aparelho-${aparelho.id}`}
                 onPress={() => conectar(aparelho)}
               />
             ))}
@@ -509,7 +524,7 @@ export default function SinaisVitaisScreen({ navigation, route }) {
         ) : null}
 
         {buscaConcluida && aparelhos.length === 0 && !erro ? (
-          <View style={{ gap: 2 }}>
+          <View style={{ gap: 2 }} testID="aviso-sem-aparelhos">
             <Texto variante="rotuloForte">Nenhum aparelho encontrado</Texto>
             <Texto variante="legenda" cor="apoio">
               Confira se o monitor está ligado, com bateria e perto do
@@ -522,7 +537,7 @@ export default function SinaisVitaisScreen({ navigation, route }) {
   };
 
   return (
-    <Tela bordas={[]}>
+    <Tela bordas={[]} testID="tela-sinais-vitais">
       <TopoDeTela titulo="Sinais vitais" aoVoltar={() => navigation.goBack()} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
@@ -563,6 +578,7 @@ export default function SinaisVitaisScreen({ navigation, route }) {
             {erro ? (
               <View
                 accessibilityRole="alert"
+                testID="mensagem-erro"
                 style={{
                   flexDirection: 'row',
                   gap: espaco.xs,
@@ -586,6 +602,7 @@ export default function SinaisVitaisScreen({ navigation, route }) {
                 variante="texto"
                 compacto
                 titulo="Digitar o valor manualmente"
+                testID="botao-manual"
                 onPress={irParaManual}
               />
             ) : null}
