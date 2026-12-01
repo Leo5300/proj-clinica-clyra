@@ -1017,9 +1017,22 @@ passo a passo.
 
 ## Build de produção e publicação
 
-<!-- Preencher na Aula 16 -->
+<!-- Preencher nas Aulas 15 (build) e 16 (lojas) -->
 
 [a preencher: passos de geração do build com EAS Build e submissão às lojas]
+
+Situação hoje: **nenhum build foi gerado.** O que o repositório ainda não tem e precisa existir
+antes do primeiro build:
+
+| Pendência | Situação |
+|---|---|
+| `front/eas.json` com os perfis de build | Não existe. |
+| Identificador do app (`android.package`, e `ios.bundleIdentifier` se houver build para iPhone) | Não definido no `app.json`. |
+| Projeto no EAS (conta e `projectId`) | Não existe. |
+| Chave do Google Maps no build | O `.env.local` não vai para o build na nuvem: a chave precisa ser cadastrada como segredo no EAS. Restrições da chave: veja "Chave do Google Maps". |
+| Endereço da API | Os mocks rodam em HTTP e no IP da rede de desenvolvimento; um app instalado fora dessa rede não alcança a API. |
+| Push e tarefa em segundo plano | Só funcionam em development build, num aparelho físico. |
+| Build para iPhone | Exige conta paga de desenvolvedor da Apple. |
 
 ## Licença
 
