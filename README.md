@@ -32,24 +32,44 @@ com o que aparece na tela bloqueada do paciente.
 ```
 proj-clinica-clyra/
 ├── back/              API em Spring Boot (Java) — prevista para depois; não sobe neste momento
-├── docs/              wireframes (Figma), logos e decisoes/ (registros de decisão)
+├── docs/              wireframes, design system e registros: decisoes/, consolidacao/ e qualidade/
 ├── front/             aplicação mobile em React Native + Expo
-├── servidor/          API mock da clínica em Node (auth-api.js), regras, testes de permissão e gateways de SMS
+├── servidor/          API mock da clínica em Node (auth-api.js), regras, validações, testes e gateways de SMS
 ├── db_clinica.json    dados mock, servidos pelo json-server
 └── README.md
 ```
+
+O índice da pasta `docs/` está em [`docs/README.md`](docs/README.md).
 
 Organização do `front/`:
 
 ```
 front/
 ├── App.js
+├── App.test.js        teste da jornada completa do app (Jest)
+├── app.config.js      configuração do Expo lida por código (chave do Google Maps)
+├── app.json
+├── jest.config.json
+├── jest.setup.js
 ├── index.js
 └── src/
+    ├── components/    peças prontas da interface (botões, listas, cartões, mapa)
     ├── navigation/    AppNavigator (rotas) e permissoes (quem vê o quê)
-    ├── screens/       uma tela por arquivo
-    └── services/      api, sessao, lembretes, push, bluetooth, localizacao, viacep, httpExterno, datas, processamento, conflitos, useTarefaPesada, sincronizacao, useSincronizacao, tarefaBackground, sms
+    ├── screens/       uma tela por arquivo, com o teste ao lado (*.test.js)
+    ├── services/      tudo o que fala com o aparelho, a API ou serviços de fora (lista abaixo)
+    ├── testes/        apoio dos testes: montar a tela com seus provedores, entrar com um perfil, Bluetooth falso
+    └── theme/         cores, fontes, espaços, raios e movimento
 ```
+
+Serviços (`front/src/services/`), cada um o único ponto do app que conversa com o que o nome diz:
+
+| Grupo | Arquivos |
+|---|---|
+| API e sessão | `api`, `sessao`, `httpExterno`, `viacep`, `profissionais` |
+| Periféricos | `camera`, `bluetooth`, `localizacao`, `haptica` |
+| Avisos | `lembretes`, `push`, `sms` |
+| Agenda e processamento | `conflitos`, `processamento`, `useTarefaPesada`, `sincronizacao`, `useSincronizacao`, `tarefaBackground`, `datas` |
+| Dados e aparência | `formatos`, `preferencias`, `primeiraVez` |
 
 ## Perfis de acesso
 
