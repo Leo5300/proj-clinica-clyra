@@ -797,6 +797,39 @@ não basta.
 | Recusa de número não verificado (código 21608) | No teste com a Fernanda Lima, a API retornou HTTP `502`, o Twilio recusou a tentativa com o código `572002` sem enviar SMS e o app mostrou a mensagem em inglês no iPhone porque esse código ainda não está na lista de traduções. |
 | Validade da conta de teste | Expira em 24/12/2026 (o trial vale 30 dias a partir do cadastro). |
 
+### Validação e padronização de dados
+
+Cada tela tinha a própria máscara e a própria conferência, e a API gravava quase tudo o que
+recebia. Agora existe **um módulo só de regras**, `formatos.js`, com a mesma cópia no app
+(`front/src/services/formatos.js`) e na API (`servidor/formatos.js`). O teste
+`servidor/regras.teste.js` falha se as duas cópias divergirem: ao mudar uma regra, mude a do app
+e copie para o servidor.
+
+| Ideia | O que faz |
+|---|---|
+| Máscara | Formata enquanto a pessoa digita (CPF, data, telefone, CEP, hora) e nunca recusa. |
+| Normalização | Padroniza o valor antes de gravar. |
+| Validação | Devolve a mensagem de erro, ou nada quando está certo. |
+
+- **A API é a fonte da verdade.** O app confere antes só para poupar a viagem e mostrar o erro
+  junto do campo; quem chama a API sem passar pelo app encontra a mesma barreira.
+- **CPF:** 11 números ou a máscara exata, com os dígitos verificadores. A API recusa CPF repetido.
+- **Telefone:** celular ou fixo com DDD existente. Contato e endereço são opcionais no paciente,
+  mas, quando preenchidos, precisam estar certos.
+- **Horários:** comparados em minutos e gravados como `HH:MM`. Faixas do mesmo profissional no
+  mesmo dia não podem se cruzar.
+- **Senha:** de 8 a 128 caracteres, fora de uma lista curta de senhas comuns, sem regra de
+  maiúscula ou símbolo. Segue parte da orientação do NIST (SP 800-63B), **não toda**: para senha
+  usada como único fator o NIST pede pelo menos 15 caracteres, e a lista do projeto é pequena.
+- **Menores de 18 anos** não criam conta pelo app e são orientados a procurar a recepção. A
+  recepção continua cadastrando menores, sem pedir dados do responsável (pendência registrada).
+- **Registro profissional:** a área da especialidade define o conselho (CRP ou CRM). O campo
+  continua se chamando `crm`.
+
+Como rodar os testes dessas regras, veja "Testes". O registro completo, com o que ficou de fora e
+o que não foi confirmado em fonte oficial, está em
+[`docs/decisoes/007-validacao-e-padronizacao-de-dados.md`](docs/decisoes/007-validacao-e-padronizacao-de-dados.md).
+
 ## Fluxo de trabalho da equipe
 
 Combinado da squad, definido na Aula 1 e formalizado na Aula 2.
