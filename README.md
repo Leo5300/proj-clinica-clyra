@@ -907,6 +907,8 @@ decisão em vez de apagá-la.
 | 13 | SMS ao paciente (`sms.js` no app e no servidor, tela Enviar SMS, gateways simulado e Twilio) e matriz de consolidação | Felipe Augusto da Silva |
 | 14 | Testes e qualidade (suíte Jest, correção do tempo limite da API, plano de testes e relatório de bugs) | Gabriel Vinicius Martins |
 
+A divisão completa, com as evidências do Git, está em [docs/matriz-de-contribuicoes.md](docs/matriz-de-contribuicoes.md).
+
 ## Decisões técnicas
 
 Registro das escolhas da squad e do motivo de cada uma. As decisões maiores ficam em
