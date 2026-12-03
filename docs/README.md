@@ -42,3 +42,8 @@ consideradas e o motivo da escolha.
 
 - [Plano de testes](qualidade/plano-de-testes-aula-14.md)
 - [Relatório de bugs](qualidade/relatorio-de-bugs-aula-14.md)
+
+## Contribuições
+
+[`matriz-de-contribuicoes.md`](matriz-de-contribuicoes.md) mostra quem fez cada parte, com os
+commits, PRs e revisões de cada integrante no histórico do Git.
