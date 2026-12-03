@@ -32,24 +32,44 @@ com o que aparece na tela bloqueada do paciente.
 ```
 proj-clinica-clyra/
 ├── back/              API em Spring Boot (Java) — prevista para depois; não sobe neste momento
-├── docs/              wireframes (Figma), logos e decisoes/ (registros de decisão)
+├── docs/              wireframes, design system e registros: decisoes/, consolidacao/ e qualidade/
 ├── front/             aplicação mobile em React Native + Expo
-├── servidor/          API mock da clínica em Node (auth-api.js), regras, testes de permissão e gateways de SMS
+├── servidor/          API mock da clínica em Node (auth-api.js), regras, validações, testes e gateways de SMS
 ├── db_clinica.json    dados mock, servidos pelo json-server
 └── README.md
 ```
+
+O índice da pasta `docs/` está em [`docs/README.md`](docs/README.md).
 
 Organização do `front/`:
 
 ```
 front/
 ├── App.js
+├── App.test.js        teste da jornada completa do app (Jest)
+├── app.config.js      configuração do Expo lida por código (chave do Google Maps)
+├── app.json
+├── jest.config.json
+├── jest.setup.js
 ├── index.js
 └── src/
+    ├── components/    peças prontas da interface (botões, listas, cartões, mapa)
     ├── navigation/    AppNavigator (rotas) e permissoes (quem vê o quê)
-    ├── screens/       uma tela por arquivo
-    └── services/      api, sessao, lembretes, push, bluetooth, localizacao, viacep, httpExterno, datas, processamento, conflitos, useTarefaPesada, sincronizacao, useSincronizacao, tarefaBackground, sms
+    ├── screens/       uma tela por arquivo, com o teste ao lado (*.test.js)
+    ├── services/      tudo o que fala com o aparelho, a API ou serviços de fora (lista abaixo)
+    ├── testes/        apoio dos testes: montar a tela com seus provedores, entrar com um perfil, Bluetooth falso
+    └── theme/         cores, fontes, espaços, raios e movimento
 ```
+
+Serviços (`front/src/services/`), cada um o único ponto do app que conversa com o que o nome diz:
+
+| Grupo | Arquivos |
+|---|---|
+| API e sessão | `api`, `sessao`, `httpExterno`, `viacep`, `profissionais` |
+| Periféricos | `camera`, `bluetooth`, `localizacao`, `haptica` |
+| Avisos | `lembretes`, `push`, `sms` |
+| Agenda e processamento | `conflitos`, `processamento`, `useTarefaPesada`, `sincronizacao`, `useSincronizacao`, `tarefaBackground`, `datas` |
+| Dados e aparência | `formatos`, `preferencias`, `primeiraVez` |
 
 ## Perfis de acesso
 
@@ -104,9 +124,12 @@ Ensino. Marcado conforme cada item é implementado pela squad.
 - [ ] Integração inicial com os endpoints de usuários e login, via HTTPS
       (login com token feito; os mocks rodam em HTTP, ver "Decisões técnicas")
 - [x] Identificação dos recursos que dependem de Web Services de terceiros
-- [ ] Notificação local/push como lembrete de consulta agendada
-      (notificação local pronta; push previsto para a Aula 9)
-- [ ] Processamento multithread para tarefas pesadas não travarem a interface
+- [x] Notificação local/push como lembrete de consulta agendada
+      (lembrete local pronto; no push o aparelho já é registrado na API e o contrato está
+      definido, mas o envio pelo servidor ainda não existe e o push só roda em development build)
+- [x] Processamento para tarefas pesadas não travarem a interface
+      (conferência da agenda em fatias, com algoritmo agrupado; não usa segunda thread, ver
+      "E o `react-native-worklets`?")
 - [x] Sincronização da agenda em segundo plano (tarefa/serviço background)
       (botão, volta ao app e tarefa periódica opcional; a tarefa só roda em development build)
 - [x] Mapa exibindo a localização da clínica dentro do aplicativo
@@ -117,7 +140,9 @@ Ensino. Marcado conforme cada item é implementado pela squad.
 - [x] Funcionalidade de listagem das consultas agendadas
 - [x] Funcionalidade de cancelamento de consulta
 - [x] Funcionalidade de visualização de agenda para o médico
-- [ ] Aplicação com testes end-to-end rodando com sucesso
+- [x] Aplicação com testes end-to-end rodando com sucesso
+      (suíte Jest com a jornada completa do app e testes de tela, ver "Testes"; não há teste
+      automático em aparelho real, como Detox ou Maestro)
 - [ ] Documentação do sistema — guia do usuário e técnica
 - [ ] Build de produção gerado e documentação dos passos de publicação nas lojas
 - [ ] Versão final do aplicativo pronta para apresentação
@@ -162,6 +187,9 @@ Ensino. Marcado conforme cada item é implementado pela squad.
   e `expo-sms` (SMS pelo celular de quem atende)
 - `fetch` nativo para consumo da API (sem axios — decisão registrada em
   "Decisões técnicas")
+- [Jest](https://jestjs.io/), `jest-expo` e
+  [React Native Testing Library](https://callstack.github.io/react-native-testing-library/)
+  (testes das telas e das regras; dependências de desenvolvimento)
 - API mock em Node puro (`servidor/auth-api.js`) com os dados no `db_clinica.json`,
   servidos pelo `json-server`
 - Gateway de SMS em Node puro: simulado (`servidor/gateway-sms.js`) e real, pelo
@@ -169,7 +197,8 @@ Ensino. Marcado conforme cada item é implementado pela squad.
 
 ## Pré-requisitos
 
-- [Node.js](https://nodejs.org/) 18 ou mais novo
+- [Node.js](https://nodejs.org/) 20.6 ou mais novo (o `npm run gateway:twilio` usa `--env-file`,
+  que não existe em versões anteriores)
 - npm
 - [Expo Go](https://expo.dev/go) no celular físico, **ou** emulador Android/iOS
 - Git
@@ -726,6 +755,12 @@ mesma consulta é desperdício de dinheiro e de paciência.
   paciente ("SIM para confirmar" exigiria receber SMS). Os modelos não pedem resposta.
 - Pelo celular, o SMS sai do número de quem atende: se o paciente responder, a resposta
   chega nesse celular.
+- **Telefone fixo:** o cadastro aceita fixo (DDD e 8 dígitos), mas o SMS só aceita celular. Para
+  um paciente com fixo, o envio é recusado com `400`, sem aviso no cadastro. É o bug #2 do
+  [relatório de bugs](docs/qualidade/relatorio-de-bugs-aula-14.md), ainda aberto.
+
+A decisão dos dois caminhos está em
+[`docs/decisoes/006-sms-dois-caminhos.md`](docs/decisoes/006-sms-dois-caminhos.md).
 
 #### Envio real pelo Twilio
 
@@ -767,6 +802,39 @@ não basta.
 | SMS real recebido no celular verificado | Em 26/11/2026, o SMS do terminal chegou rápido e o da tela do app também chegou, com texto diferente do exibido antes do envio. |
 | Recusa de número não verificado (código 21608) | No teste com a Fernanda Lima, a API retornou HTTP `502`, o Twilio recusou a tentativa com o código `572002` sem enviar SMS e o app mostrou a mensagem em inglês no iPhone porque esse código ainda não está na lista de traduções. |
 | Validade da conta de teste | Expira em 24/12/2026 (o trial vale 30 dias a partir do cadastro). |
+
+### Validação e padronização de dados
+
+Cada tela tinha a própria máscara e a própria conferência, e a API gravava quase tudo o que
+recebia. Agora existe **um módulo só de regras**, `formatos.js`, com a mesma cópia no app
+(`front/src/services/formatos.js`) e na API (`servidor/formatos.js`). O teste
+`servidor/regras.teste.js` falha se as duas cópias divergirem: ao mudar uma regra, mude a do app
+e copie para o servidor.
+
+| Ideia | O que faz |
+|---|---|
+| Máscara | Formata enquanto a pessoa digita (CPF, data, telefone, CEP, hora) e nunca recusa. |
+| Normalização | Padroniza o valor antes de gravar. |
+| Validação | Devolve a mensagem de erro, ou nada quando está certo. |
+
+- **A API é a fonte da verdade.** O app confere antes só para poupar a viagem e mostrar o erro
+  junto do campo; quem chama a API sem passar pelo app encontra a mesma barreira.
+- **CPF:** 11 números ou a máscara exata, com os dígitos verificadores. A API recusa CPF repetido.
+- **Telefone:** celular ou fixo com DDD existente. Contato e endereço são opcionais no paciente,
+  mas, quando preenchidos, precisam estar certos.
+- **Horários:** comparados em minutos e gravados como `HH:MM`. Faixas do mesmo profissional no
+  mesmo dia não podem se cruzar.
+- **Senha:** de 8 a 128 caracteres, fora de uma lista curta de senhas comuns, sem regra de
+  maiúscula ou símbolo. Segue parte da orientação do NIST (SP 800-63B), **não toda**: para senha
+  usada como único fator o NIST pede pelo menos 15 caracteres, e a lista do projeto é pequena.
+- **Menores de 18 anos** não criam conta pelo app e são orientados a procurar a recepção. A
+  recepção continua cadastrando menores, sem pedir dados do responsável (pendência registrada).
+- **Registro profissional:** a área da especialidade define o conselho (CRP ou CRM). O campo
+  continua se chamando `crm`.
+
+Como rodar os testes dessas regras, veja "Testes". O registro completo, com o que ficou de fora e
+o que não foi confirmado em fonte oficial, está em
+[`docs/decisoes/007-validacao-e-padronizacao-de-dados.md`](docs/decisoes/007-validacao-e-padronizacao-de-dados.md).
 
 ## Fluxo de trabalho da equipe
 
@@ -837,6 +905,7 @@ decisão em vez de apagá-la.
 | 11 | Sincronização em segundo plano (`sincronizacao.js`, `useSincronizacao.js`, `tarefaBackground.js`, histórico) | Jean Vinicius Rodrigues de Oliveira |
 | 12 | Mapa da clínica (`MapaDaClinica.js`, tela Como chegar, `app.config.js`) | Jean Vinicius Rodrigues de Oliveira |
 | 13 | SMS ao paciente (`sms.js` no app e no servidor, tela Enviar SMS, gateways simulado e Twilio) e matriz de consolidação | Felipe Augusto da Silva |
+| 14 | Testes e qualidade (suíte Jest, correção do tempo limite da API, plano de testes e relatório de bugs) | Gabriel Vinicius Martins |
 
 ## Decisões técnicas
 
@@ -880,6 +949,13 @@ Os mocks rodam em **HTTP** porque o tráfego fica na rede de desenvolvimento. Na
 real, a comunicação deve ocorrer por **HTTPS**: as URLs passam a usar `https://`, com
 certificado válido, domínio e renovação do certificado no servidor.
 
+**Tempo limite nas requisições (Aula 14).** Servidor parado ou rede lenta deixava o app
+esperando para sempre: o `fetch` não tem prazo próprio. Toda chamada da clínica, inclusive o
+login, passa por `buscarComLimite` em `src/services/api.js`, que cancela a requisição após 10
+segundos e lança `TempoEsgotado`. As telas tratam isso como falha de conexão, com mensagem e
+botão de tentar de novo, em vez de carregar sem fim. Foi o bug #1 do
+[relatório de bugs](docs/qualidade/relatorio-de-bugs-aula-14.md) e tem teste de regressão.
+
 **Serviços de terceiros em arquivo separado (Aula 5).** `src/services/httpExterno.js`
 concentra as chamadas a serviços que não são nossos (ViaCEP), com timeout e
 `User-Agent`. Ele é separado do `api.js` para o token da clínica nunca ser enviado a um
@@ -896,9 +972,37 @@ GPS, Bluetooth ou notificações: elas ficam em `localizacao.js`, `bluetooth.js`
 
 ## Testes
 
-Teste automático das permissões da API (92 casos: login, perfis, dados de cada um,
-regras de agendamento, autocadastro, especialidade do médico e SMS). Com o json-server e a
-API no ar, e o gateway de SMS também (sem ele, o caso de envio confere o `503` e são 89 casos):
+São quatro conjuntos, cada um com a sua finalidade. O plano, o que ficou de fora e os bugs que a
+suíte encontrou estão em [`docs/qualidade/`](docs/qualidade/).
+
+| Conjunto | O que cobre | Precisa de servidor? | Como rodar |
+|---|---|---|---|
+| Suíte do app (Jest) | Fluxos críticos das telas, a jornada completa do app (`App.test.js`), regras de negócio e o que o app faz quando câmera, GPS, Bluetooth, biometria e lembretes falham. 75 testes em 16 arquivos | Não: usa uma API falsa em memória | `cd front && npm test` |
+| Regras do servidor | Regras puras de `servidor/regras.js` e a igualdade entre as duas cópias de `formatos.js`. 5 testes | Não | `node --test servidor/regras.teste.js` |
+| Formatos do app | Máscaras e validações de `formatos.js`. 37 testes | Não | `cd front && node --test src/services/formatos.teste.js` |
+| Permissões e validações da API | Login, perfis, dados de cada um, agendamento, autocadastro e SMS (92 casos); validações de cadastro (29 casos) | Sim | veja abaixo |
+
+### Suíte do app
+
+```bash
+cd front
+npm test                 # todos os testes, uma vez
+npm run test:watch       # roda de novo a cada arquivo salvo
+npm run test:coverage    # relatório em front/coverage/ (não é commitado)
+npx jest --randomize     # ordem aleatória: nenhum teste depende de outro
+```
+
+Regras da suíte: o nome do teste diz o comportamento; nenhum teste espera tempo fixo; os testes
+procuram elementos por `testID`, nunca por texto; o caminho de erro vem antes do caminho feliz; e
+cada bug corrigido ganha um teste de regressão. Câmera, GPS, Bluetooth, biometria e lembretes são
+trocados por falsos, então a suíte **não prova** que o hardware funciona: isso continua dependendo
+do teste manual no aparelho. O mapa (`react-native-maps`) é módulo nativo e vira um componente
+vazio no Jest.
+
+### Permissões e validações da API
+
+Com o json-server e a API no ar, e o gateway de SMS também (sem ele, o caso de envio confere o
+`503` e são 89 casos):
 
 ```bash
 node servidor/testes-permissoes.js
@@ -907,13 +1011,28 @@ node servidor/testes-permissoes.js
 O teste grava dados no `db_clinica.json`: depois, pare os servidores e rode
 `git restore db_clinica.json`.
 
-<!-- Testes end-to-end do app: preencher na Aula 14 -->
+`servidor/testes-validacoes.js` também cria dados (pacientes, profissionais e horários). Rode-o
+**só contra uma cópia do banco**, nunca contra o `db_clinica.json`; o cabeçalho do arquivo traz o
+passo a passo.
 
 ## Build de produção e publicação
 
-<!-- Preencher na Aula 16 -->
+<!-- Preencher nas Aulas 15 (build) e 16 (lojas) -->
 
 [a preencher: passos de geração do build com EAS Build e submissão às lojas]
+
+Situação hoje: **nenhum build foi gerado.** O que o repositório ainda não tem e precisa existir
+antes do primeiro build:
+
+| Pendência | Situação |
+|---|---|
+| `front/eas.json` com os perfis de build | Não existe. |
+| Identificador do app (`android.package`, e `ios.bundleIdentifier` se houver build para iPhone) | Não definido no `app.json`. |
+| Projeto no EAS (conta e `projectId`) | Não existe. |
+| Chave do Google Maps no build | O `.env.local` não vai para o build na nuvem: a chave precisa ser cadastrada como segredo no EAS. Restrições da chave: veja "Chave do Google Maps". |
+| Endereço da API | Os mocks rodam em HTTP e no IP da rede de desenvolvimento; um app instalado fora dessa rede não alcança a API. |
+| Push e tarefa em segundo plano | Só funcionam em development build, num aparelho físico. |
+| Build para iPhone | Exige conta paga de desenvolvedor da Apple. |
 
 ## Licença
 
