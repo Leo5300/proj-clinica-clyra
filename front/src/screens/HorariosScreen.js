@@ -10,6 +10,7 @@ import {
   ErroDaApi,
 } from '../services/api';
 import { useUsuario } from '../services/sessao';
+import { DIAS_SEMANA } from '../services/datas';
 import { BotaoExcluir, ItemDeLista, TelaDeLista } from '../components';
 
 // Horarios de atendimento. A recepcao ve e edita os de todos; o medico ve
@@ -102,6 +103,17 @@ export default function HorariosScreen({ navigation }) {
 
   const novo = () => navigation.navigate('CadastroHorario');
 
+  // Por profissional, depois segunda a sabado, depois a hora: assim os
+  // horarios de uma pessoa ficam juntos e na ordem da semana.
+  const ordenados = [...horarios].sort(
+    (a, b) =>
+      String(nomeDoMedico(a.medicoId) ?? '').localeCompare(
+        String(nomeDoMedico(b.medicoId) ?? ''),
+      ) ||
+      DIAS_SEMANA.indexOf(a.diaSemana) - DIAS_SEMANA.indexOf(b.diaSemana) ||
+      String(a.horaInicio).localeCompare(String(b.horaInicio)),
+  );
+
   return (
     <TelaDeLista
       titulo={ehMedico ? 'Meus horários' : 'Horários'}
@@ -111,7 +123,7 @@ export default function HorariosScreen({ navigation }) {
       carregando={carregando}
       erro={erro}
       aoTentar={carregarHorarios}
-      dados={horarios}
+      dados={ordenados}
       keyExtractor={(item) => String(item.id)}
       renderItem={({ item }) => (
         <ItemDeLista
